@@ -35,7 +35,8 @@ primeiro conforme o seu objetivo de farm.
    **intermediária** de 60 a 69 e **verde** de 70 para cima.
 6. Na aba **🧩 Combinação** (embaixo), o botão **Gerar melhor
    combinação** monta a melhor pedra + tablets entre as copiadas para o
-   objetivo escolhido.
+   objetivo escolhido, com as **tablets meta mais usadas pela
+   comunidade** para esse objetivo.
 7. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
    melhores e indica **em qual pedra cada tablet combina**.
 8. Passe o mouse numa pedra para ver os parâmetros; clique para motivos

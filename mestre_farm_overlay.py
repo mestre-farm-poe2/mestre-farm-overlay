@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.20 - Path of Exile 2
+Mestre Farm Overlay v1.21 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.20.0"
+APP_VERSION = "1.21.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -843,6 +843,39 @@ def best_combination(ranked_stones, ranked_tablets, objective):
     result["alternatives"] = options[1:3]
     result["objective"] = objective
     return result
+
+
+META_TABLETS = {
+    OBJECTIVES[0]: ["Irradiada/Fenda/Abismo com monstros raros (25-35%), "
+                    "raridade de itens e efetividade; modificador aleatorio "
+                    "adicional e o topo."],
+    OBJECTIVES[1]: ["3 Irradiadas com quantidade de pedras-guia (30-40%) + "
+                    "efetividade (10-15%), pedra 15 com chance de pedra "
+                    "100%+ e efetividade 29%+, mapas de Montanha/Oceano."],
+    OBJECTIVES[2]: ["Tablet com experiencia (12-18%), tamanho de grupo e "
+                    "monstros magicos; Fenda/Delirio pela densidade."],
+    OBJECTIVES[3]: ["Tablet com quantidade de pedras-guia (30-40%, "
+                    "Cartographer), de preferencia Irradiada."],
+    OBJECTIVES[4]: ["Raridade de itens + monstros raros + raridade dos "
+                    "monstros; baus raros como bonus sem perigo."],
+    OBJECTIVES[5]: ["Ritual: Freedom of Faith, rerrolagens adicionais "
+                    "(1-3), chance de omens (35-70%), tributo (18-30%), "
+                    "favores adiados e custo de tributo reduzido."],
+    OBJECTIVES[6]: ["Ritual: Freedom of Faith, rerrolagens adicionais "
+                    "(1-3), chance de omens (35-70%), tributo (18-30%), "
+                    "favores adiados e custo de tributo reduzido."],
+    OBJECTIVES[7]: ["Fenda: quantidade de Wombgifts (30-60%), Hiveblood, "
+                    "monstros raros ao estabilizar e tamanho de grupo."],
+    OBJECTIVES[8]: ["Abismo: chance de Profundezas Abissais, monstros "
+                    "raros dos abismos e quatro abismos adicionais."],
+    OBJECTIVES[9]: ["Delirio: pilhas de fragmentos maiores (15-30%), "
+                    "nevoa dissipando mais devagar e tamanho de grupo."],
+}
+
+
+def meta_tablet_suggestions(objective):
+    """Tablets meta mais usadas pela comunidade para o objetivo."""
+    return list(META_TABLETS.get(objective, META_TABLETS[OBJECTIVES[0]]))
 
 
 META_TIPS = {
@@ -1996,15 +2029,15 @@ def main():
                   "2) Escolha o objetivo nos chips acima.\n"
                   "3) Copie as tablets e gere as melhores para essa pedra.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left",
-             wraplength=410, font=(FONT, 10)).pack(fill="x", pady=(0, 8))
+             wraplength=410, font=(FONT, 9)).pack(fill="x", pady=(0, 6))
     combo_btn = tk.Button(combo_frame, text="🧩 Gerar melhor combinação",
                           bg=GOLD, fg="#14100a", relief="flat", cursor="hand2",
                           activebackground=BTN_ACTIVE, activeforeground="#ffffff",
-                          font=(FONT, 12, "bold"), padx=12, pady=8)
+                          font=(FONT, 12, "bold"), padx=12, pady=6)
     combo_btn.pack(fill="x")
     combo_result = tk.Label(combo_frame, text="", bg=PANEL, fg=CREAM,
-                            anchor="w", justify="left", wraplength=410,
-                            font=(FONT, 11))
+                            anchor="nw", justify="left", wraplength=410,
+                            font=(FONT, 10))
     combo_result.pack(fill="x", pady=(10, 0))
 
     def make_rows(parent):
@@ -2664,13 +2697,9 @@ def main():
         notes = [pt(n) for n in combo.get("notes", [])]
         if notes:
             lines += ["", "Obs.: " + "; ".join(notes) + "."]
-        if combo.get("alternatives"):
-            lines += ["", "Alternativas:"]
-            for alt in combo["alternatives"]:
-                names = ", ".join(parse_item_name(t.get("raw", ""))
-                                  for t in alt["tablets"]) or "sem tablet"
-                lines.append(f"   • {parse_item_name(alt['stone'].get('raw', ''))} "
-                             f"+ {names} = {alt['score']}/100")
+        lines += ["", "Meta da comunidade para esse objetivo:"]
+        lines += ["   • " + tip for tip in
+                  meta_tablet_suggestions(state["objective"])]
         combo_result.configure(text="\n".join(lines), fg=CREAM)
         combo_frame.configure(highlightbackground=combo["color"],
                               highlightthickness=2)
