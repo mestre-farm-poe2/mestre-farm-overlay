@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.16 - Path of Exile 2
+MESTRE FARM OVERLAY v1.17 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -14,10 +14,10 @@ COMO USAR
   ao lado o nome, se e BOA (50 ou mais, separa do lado das boas) ou RUIM
   (abaixo de 50, joga pra esquerda da bag) e a legenda de por que, para o
   objetivo escolhido. Ideal para organizar a bag uma por uma.
-- Modo 10 bolinhas: Ctrl+C em cada pedra preenche uma das 10 bolinhas, ja
+- Modo 10 pedras: Ctrl+C em cada pedra registra uma das 10 pedras, ja
   ordenada da melhor para a pior, com nota e cor.
 - Ctrl+C nas tablets: ele ordena as melhores e indica em qual pedra cada uma vai.
-- Mouse sobre a bolinha: parametros. Clique: motivos e cuidados.
+- Mouse sobre a pedra: parametros. Clique: motivos e cuidados.
 - Pedra/tablet repetida e ignorada com aviso de duplicada.
 - Ao completar 10 pedras, ele pergunta se quer remover as com nota abaixo
   de 50 para liberar espacos e inserir novas.

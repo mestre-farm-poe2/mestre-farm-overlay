@@ -18,16 +18,16 @@ primeiro conforme o seu objetivo de farm.
 3. Clique no **ícone pequeno** sobre o jogo para abrir a telinha
    (arraste para mover; clique direito → **Sair** para fechar).
 4. Escolha o **tipo de farm** nos chips (todos visíveis) e o **modo**:
-   **🎯 Uma por uma** ou **● 10 bolinhas**.
+   **🎯 Uma por uma** ou **● 10 pedras**.
 5. No modo **uma por uma**, cada **Ctrl+C** numa pedra/tablet mostra a nota
    em tamanho normal e, ao lado, nome, veredito **BOA** (50 ou mais —
    separa do lado das boas na bag) ou **RUIM** (abaixo de 50 — joga pra
    esquerda da bag), com legenda explicando por que e quão boa ela é para
-   o objetivo escolhido. No modo **10 bolinhas**, cada pedra preenche uma
-   bolinha, já ordenada da melhor para a pior.
+   o objetivo escolhido. No modo **10 pedras**, cada pedra entra já
+   ordenada da melhor para a pior.
 6. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
    melhores e indica **em qual pedra cada tablet combina**.
-7. Passe o mouse numa bolinha para ver os parâmetros; clique para motivos
+7. Passe o mouse numa pedra para ver os parâmetros; clique para motivos
    e cuidados. **Limpar / recomeçar** zera para a próxima leva.
 
 ## Atualizações

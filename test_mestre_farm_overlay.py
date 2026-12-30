@@ -232,7 +232,7 @@ assert "★ MELHOR" in _rank_cap and "Ordem de captura" in _rank_cap
 _cap.clear(); assert _cap.count == 0 and not _cap.complete
 print("CAPTURA AUTOMATICA OK")
 
-# --- v1.8 consenso: 10 bolinhas, nivel romano e tooltip em portugues ---
+# --- v1.8 consenso: 10 pedras, nivel romano e tooltip em portugues ---
 from mestre_farm_overlay import stone_attributes, tooltip_line, roman
 assert roman(15) == "XV" and roman(14) == "XIV" and roman(10) == "X"
 _info = stone_attributes(WAYSTONE_EN)
@@ -244,7 +244,7 @@ _cap10 = StoneCapture()
 assert _cap10.target == 10
 _cap10.set_target(20)
 assert _cap10.target == 10  # teto de 10 espacos
-print("10 BOLINHAS + TOOLTIP OK")
+print("10 PEDRAS + TOOLTIP OK")
 
 # --- v1.9: ranking por objetivo, de cima pra baixo, com cores ---
 from mestre_farm_overlay import rank_stones, score_color, SCORE_COLORS
@@ -347,7 +347,7 @@ from mestre_farm_overlay import (APP_VERSION, parse_version, is_newer_version,
                                 check_for_update, apply_update_zip)
 assert parse_version("v1.13.0") == (1, 13, 0)
 assert parse_version("1.9") == (1, 9, 0)
-assert is_newer_version("v1.17.0") and not is_newer_version(APP_VERSION)
+assert is_newer_version("v1.18.0") and not is_newer_version(APP_VERSION)
 assert not is_newer_version("v1.12.9") and not is_newer_version("lixo")
 _rel = {"tag_name": "v9.9.9", "body": "novidades", "assets": [
     {"name": "completo.zip", "browser_download_url": "https://x/completo.zip"},
@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.16.0"
+assert APP_VERSION == "1.17.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -475,3 +475,12 @@ assert not single_verdict({"score": 49, "reasons": [], "warnings": []},
                           OBJECTIVES[0])["good"]
 print("MODO UMA POR UMA OK", _boa["headline"], _boa["score"], "|",
       _ruim["headline"], _ruim["score"])
+
+
+# --- v1.17: modo chamado 10 pedras, sem o nome antigo em texto visivel ---
+for _fn in ("mestre_farm_overlay.py", "README.md", "LEIA-ME.txt",
+            "instalador/instalador.zig"):
+    _src = open(_fn, encoding="utf-8").read()
+    assert "bolin" + "ha" not in _src.lower(), _fn
+assert "● 10 pedras" in open("mestre_farm_overlay.py", encoding="utf-8").read()
+print("NOME 10 PEDRAS OK")

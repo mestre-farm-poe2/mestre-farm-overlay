@@ -42,5 +42,5 @@ pub fn main() !void {
         _ = msg(std.unicode.utf8ToUtf16LeStringLiteral("Não consegui concluir a instalação. Tente de novo ou baixe o pacote completo nas Releases do GitHub."), 0x10);
         return;
     }
-    _ = msg(std.unicode.utf8ToUtf16LeStringLiteral("Instalado! O Mestre Farm já abriu: clique na bolinha sobre o jogo para abrir a telinha.\n\nAtalhos criados na Área de Trabalho e no Menu Iniciar."), 0x40);
+    _ = msg(std.unicode.utf8ToUtf16LeStringLiteral("Instalado! O Mestre Farm já abriu: clique no ícone sobre o jogo para abrir a telinha.\n\nAtalhos criados na Área de Trabalho e no Menu Iniciar."), 0x40);
 }

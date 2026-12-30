@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.16 - Path of Exile 2
+Mestre Farm Overlay v1.17 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -9,7 +9,7 @@ Seguranca da conta:
 - Observa a area de transferencia so para registrar pedra-guia copiada com
   Ctrl+C (captura automatica, pausavel no menu Opcoes); F9 continua manual.
 - Uso: clique no icone, copie cada pedra da bag com Ctrl+C e ela preenche
-  uma das 10 bolinhas; passe o mouse na bolinha para ver os atributos.
+  uma das 10 pedras; passe o mouse na pedra para ver os atributos.
 """
 import json
 import time
@@ -48,11 +48,11 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.16.0"
+APP_VERSION = "1.17.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
-# Layout C verde, aprovado por Rafael: 10 bolinhas grandes de pedras
+# Layout C verde, aprovado por Rafael: 10 pedras grandes
 # (melhor -> pior, esq. p/ dir., cima p/ baixo) e tablets embaixo,
 # ordenadas com a pedra indicada. Paleta verde escura da foto aprovada.
 # Referência visual do Rafael: painel lateral compacto preto, detalhes
@@ -80,7 +80,7 @@ OBJECTIVE_CHIPS = [("Moedas", OBJECTIVES[0]), ("Tablets venda", OBJECTIVES[1]),
                    ("Itens raros", OBJECTIVES[4]), ("Únicos", OBJECTIVES[5]),
                    ("Ritual", OBJECTIVES[6]), ("Fenda", OBJECTIVES[7]),
                    ("Abismo", OBJECTIVES[8]), ("Delírio", OBJECTIVES[9])]
-LAYOUT = "C"  # grade de bolinhas + tablets embaixo, aprovado por Rafael
+LAYOUT = "C"  # grade de pedras + tablets embaixo, aprovado por Rafael
 
 
 
@@ -1707,13 +1707,13 @@ def main():
 
     draw_chips()
 
-    # Modo de visualizacao: uma por uma (organizar a bag) ou 10 bolinhas.
+    # Modo de visualizacao: uma por uma (organizar a bag) ou 10 pedras.
     mode_row = tk.Frame(content, bg=BG)
     mode_row.pack(fill="x", pady=(2, 0))
     tk.Label(mode_row, text="MODO", bg=BG, fg=GOLD, font=(FONT, 9, "bold"),
              padx=2).pack(side="left")
     mode_btns = {}
-    for _mode, _label in (("uma", "🎯 Uma por uma"), ("dez", "● 10 bolinhas")):
+    for _mode, _label in (("uma", "🎯 Uma por uma"), ("dez", "● 10 pedras")):
         _b = tk.Button(mode_row, text=_label, relief="flat", cursor="hand2",
                        activebackground=BTN_ACTIVE, activeforeground="#ffffff",
                        font=(FONT, 10, "bold"), padx=10, pady=4,
@@ -1729,15 +1729,15 @@ def main():
 
     counter = tk.Label(content, text=f"0/{SLOTS} pedras", bg=BG, fg=GOLD,
                        anchor="w", font=(FONT, 11, "bold"))
-    status = tk.Label(content, text="Ctrl+C numa pedra: ela entra na bolinha já ordenada.",
+    status = tk.Label(content, text="Ctrl+C numa pedra: ela entra já ordenada.",
                       bg=BG, fg=MUTED, anchor="w", justify="left", wraplength=430,
                       font=(FONT, 9))
     status.pack(fill="x", pady=(4, 1))
 
-    # Layout C: grade 5x2 de bolinhas grandes + tablets embaixo.
+    # Layout C: grade 5x2 de pedras grandes + tablets embaixo.
     stones_head = tk.Label(content, bg=BG, fg=GOLD, anchor="w",
                            font=(FONT, 10, "bold"),
-                           text="PEDRAS — 10 bolinhas, melhor → pior "
+                           text="10 PEDRAS — melhor → pior "
                                 "(esq. p/ dir., cima p/ baixo)")
     stones_head.pack(fill="x", pady=(5, 2))
     stones_frame = tk.Frame(content, bg=BG)
@@ -1812,7 +1812,7 @@ def main():
         return made
 
     def make_balls(parent):
-        """Grade 5x2 de bolinhas grandes (Layout C)."""
+        """Grade 5x2 de pedras grandes (Layout C)."""
         made = []
         for idx in range(SLOTS):
             cell = tk.Frame(parent, bg=BG, width=84, cursor="hand2")
@@ -1937,7 +1937,7 @@ def main():
 
     def draw_rows():
         stones_head.configure(
-            text="PEDRAS \u2014 10 bolinhas, melhor \u2192 pior "
+            text="10 PEDRAS \u2014 melhor \u2192 pior "
                  f"(esq. p/ dir., cima p/ baixo) \u00b7 {capture.count}/{SLOTS}")
         for idx, row in enumerate(rows):
             ball = row["ball"]
@@ -2160,7 +2160,7 @@ def main():
         attr_text.configure(state="normal")
         attr_text.delete("1.0", "end")
         attr_text.insert("end", "Copie as pedras que você tem na sua bag.\n\n", "head")
-        attr_text.insert("end", "Cada Ctrl+C numa pedra-guia entra nas bolinhas já ordenada "
+        attr_text.insert("end", "Cada Ctrl+C numa pedra-guia entra nas 10 pedras já ordenada "
                                 "para o objetivo escolhido: melhor primeiro (verde), "
                                 "pior por último (vermelho). Depois copie as tablets na "
                                 "aba Tablets: eu indico quais combinam com cada pedra.",
@@ -2209,7 +2209,7 @@ def main():
                    anchor="w").pack(fill="x", pady=6)
     tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
              wraplength=430, font=(FONT, 10),
-             text="Layout C verde: pedras nas 10 bolinhas (melhor primeiro), "
+             text="Layout C verde: 10 pedras (melhor primeiro), "
                   "tablets embaixo com a pedra indicada. Passe o mouse para "
                   "ver os parâmetros; clique para motivos e cuidados. "
                   "Trocar o objetivo reordena tudo na hora, sem recopiar. "
@@ -2456,7 +2456,7 @@ def main():
                     "(50+) ou ruim (abaixo de 50) para organizar a bag.")
         else:
             show_tab("◆ Pedras")
-            refresh("Modo 10 bolinhas: pedras ordenadas, melhor primeiro.")
+            refresh("Modo 10 pedras: ordenadas, melhor primeiro.")
 
     def show_tab(name):
         state["tab"] = name
@@ -2493,7 +2493,7 @@ def main():
             refresh("Clique numa pedra ou tablet para ver nota, motivos, "
                     "cuidados e atributos aqui, sem apertar.")
         else:
-            # Layout C: bolinhas das pedras + top 5 tablets embaixo
+            # Layout C: pedras + top 5 tablets embaixo
             stones_head.pack(fill="x", pady=(5, 2), before=clear_row)
             stones_frame.pack(fill="x", before=clear_row)
             tablets_head.pack(fill="x", pady=(6, 2), before=clear_row)
@@ -2504,7 +2504,7 @@ def main():
                 else:
                     row["frame"].pack_forget()
             msg.configure(text="Copie as pedras que você tem na sua bag")
-            refresh("Ctrl+C numa pedra: entra na bolinha ordenada, melhor primeiro.")
+            refresh("Ctrl+C numa pedra: entra ordenada, melhor primeiro.")
 
     for name, b in tab_btns.items():
         b.configure(command=lambda n=name: show_tab(n))
@@ -2603,14 +2603,14 @@ def main():
                     f"({capture.count}/{SLOTS}). Copie outra.")
             return
         if result == "full":
-            refresh(f"As {SLOTS} bolinhas já estão cheias. Limpe para recomeçar.")
+            refresh(f"As {SLOTS} pedras já foram registradas. Limpe para recomeçar.")
             return
         idx = capture.count - 1
         refresh()
         show_attrs(idx)
         item = ranked_item(idx)
         if result == "complete":
-            refresh(f"✅ {SLOTS}/{SLOTS} pedras. Melhor: a 1ª bolinha "
+            refresh(f"✅ {SLOTS}/{SLOTS} pedras. Melhor: a 1ª pedra "
                     f"(nota {state['ranked'][0]['score']}/100) para {state['objective']}.")
             low = low_score_capture_indexes(state["ranked"], 50)
             if low and state["mode"] != "uma":
