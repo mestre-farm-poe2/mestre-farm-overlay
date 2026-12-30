@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.19.0"
+assert APP_VERSION == "1.20.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -580,3 +580,32 @@ assert "Copie a pedra desejada com Ctrl+C" in _src
 assert "Melhores tablets para essa pedra" in _src
 assert "Pedra desejada:" in _src
 print("COMBINACAO PEDRA DESEJADA + OBJETIVO OK")
+
+
+# --- v1.20: sugestoes para tablet verificada (exemplo do Rafael) ---
+from mestre_farm_overlay import tablet_suggestions
+TABLET_RAFAEL_2 = """Classe do Item: Tabuas
+Raridade: Raro
+Legendary Summons
+Ritual Tablet
+--------
+TABUA
+Adiciona Altares Ritualisticos a um Mapa
+Restam 10 utilizacoes
+--------
+18% de aumento de experiencia
+13% de aumento de efetividade dos monstros
+25% de aumento de favores adiados
+25% de reducao do custo de tributo
+"""
+_item = analyze_item(TABLET_RAFAEL_2, OBJECTIVES[6])
+assert _item["kind"] == "tablet" and _item["tablet_key"] == "ritual"
+assert any("favores adiados" in r for r in _item["reasons"]), _item
+assert any("custo de tributo reduzido" in r for r in _item["reasons"]), _item
+_sug = tablet_suggestions(TABLET_RAFAEL_2, OBJECTIVES[6])
+assert any("Favores adiados +25%" in x for x in _sug), _sug
+assert any("Custo de tributo -25%" in x for x in _sug), _sug
+assert any("XP +18%" in x for x in _sug), _sug
+assert any("Efetividade +13%" in x for x in _sug), _sug
+assert _item["suggestions"] == _sug
+print("SUGESTOES TABLET OK", _item["score"], _sug)

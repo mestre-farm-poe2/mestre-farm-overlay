@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.19 - Path of Exile 2
+MESTRE FARM OVERLAY v1.20 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -12,7 +12,9 @@ COMO USAR
   Sustentar pedras, Itens raros, Unicos, Ritual, Fenda, Abismo, Delirio).
 - Ctrl+C numa pedra/tablet: aparece um pop-up ao lado do icone, mesmo com a
   telinha fechada, com a nota, a cor da faixa e se e BOA ou RUIM para o
-  objetivo. Ele some sozinho; clicar nele abre a telinha.
+  objetivo. Ele some sozinho; clicar nele abre a telinha. Tablet verificada
+  traz sugestoes de uso pelos mods (favores adiados, custo de tributo,
+  XP, efetividade) no pop-up e no Detalhe.
 - Modo Uma por uma: Ctrl+C numa pedra/tablet mostra a nota em tamanho normal,
   ao lado o nome, se e BOA ou RUIM, e a legenda indicando que acima de 50
   as taxas/chances sao melhores e por que, para o

@@ -22,7 +22,9 @@ primeiro conforme o seu objetivo de farm.
 5. Cada **Ctrl+C** numa pedra/tablet mostra um **pop-up de notificação** ao
    lado do ícone — mesmo com a telinha fechada — com a **nota**, a **cor da
    faixa** e se ela é **BOA** ou **RUIM** para o objetivo; o pop-up some
-   sozinho em poucos segundos (clicar nele abre a telinha).
+   sozinho em poucos segundos (clicar nele abre a telinha). Para tablet,
+   o pop-up e o Detalhe trazem **sugestões de uso** pelos mods dela
+   (ex.: favores adiados, custo de tributo, XP, efetividade).
    No modo **uma por uma**, cada **Ctrl+C** numa pedra/tablet mostra a nota
    em tamanho normal e, ao lado, nome, veredito **BOA** ou **RUIM**, com
    legenda indicando que **acima de 50 as taxas/chances são melhores** e

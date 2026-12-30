@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.19 - Path of Exile 2
+Mestre Farm Overlay v1.20 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.19.0"
+APP_VERSION = "1.20.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -180,6 +180,8 @@ GOOD_TABLET_PATTERNS = [
     (r"rogue exile|exilado renegado", 10, "Exilado Renegado adicional"),
     (r"waystones found|pedras-guia encontradas|quantidade de pedras", 8, "mais pedras-guia"),
     (r"hiveblood|wombgift|sangue da colmeia|dadiva", 10, "recompensa de Fenda aumentada"),
+    (r"deferred favours|deferred favors|favores adiados|favor adiado", 14, "favores adiados aumentados (guardar item raro no Ritual)"),
+    (r"reduced tribute cost|tribute cost.*reduced|reducao do custo de tributo|custo de tributo reduzido|custo do tributo reduzido|tributo.*custo reduzido", 12, "custo de tributo reduzido (comprar/adiar mais barato)"),
     (r"tribute|tributo", 10, "mais tributo no Ritual"),
     (r"omens|pressagios", 10, "mais chance de omens"),
     (r"reroll.*favour|rerrolar.*favor|additional reroll|rerrolagens adicionais", 14, "mais rerrolagens no Ritual"),
@@ -386,6 +388,10 @@ def analyze_tablet(raw, objective, profile):
         warnings.append(f"so {uses} uso(s) restante(s)")
     good = 0
     for pat, pts, label_good in GOOD_TABLET_PATTERNS:
+        if label_good == "mais tributo no Ritual" and not re.search(
+                r"increased tribute|tributo de monstros|aumento de tributo|"
+                r"mais tributo|tribute from", n):
+            continue
         if re.search(pat, n):
             # Experiencia so pesa de verdade no objetivo XP.
             if "experiencia" in label_good and objective != OBJECTIVES[2]:
@@ -412,7 +418,51 @@ def analyze_tablet(raw, objective, profile):
         "score": score, "verdict": verdict,
         "reasons": reasons[:7], "warnings": warnings[:5],
         "tablet_key": key, "uses": uses, "raw": raw,
+        "suggestions": tablet_suggestions(raw, objective),
     }
+
+
+def tablet_suggestions(raw, objective=OBJECTIVES[0]):
+    """Sugestoes de uso para a tablet verificada, pelos mods dela."""
+    n = norm(raw)
+    key, _label = tablet_type(raw)
+    out = []
+    def num(pats):
+        v = first_number(pats, n)
+        return int(v) if v is not None else None
+    xp = num([r"(\d+)%[^\n]*(?:experience|experiencia)",
+              r"(?:experience|experiencia)[^\n]*(\d+)%"])
+    eff = num([r"(\d+)%[^\n]*(?:effectiveness|efetividade)",
+               r"(?:effectiveness|efetividade)[^\n]*(\d+)%"])
+    deferred = num([r"(\d+)%[^\n]*(?:deferred favours|deferred favors|favores adiados)",
+                    r"(?:deferred favours|deferred favors|favores adiados)[^\n]*(\d+)%"])
+    tribute_cost = num([r"(\d+)%[^\n]*(?:tribute cost|custo de tributo|custo do tributo)",
+                        r"(?:tribute cost|custo de tributo|custo do tributo)[^\n]*(\d+)%"])
+    if deferred:
+        out.append(f"Favores adiados +{deferred}%: guarde para adiar item "
+                   "raro/caro no Ritual (ex.: cinto) sem perder a oferta.")
+    if tribute_cost:
+        out.append(f"Custo de tributo -{tribute_cost}%: compre/adie mais "
+                   "barato; termine os altares antes de gastar o tributo.")
+    if xp:
+        out.append(f"XP +{xp}%: melhor no objetivo XP, com pedra de "
+                   "tamanho de grupo/densidade alto.")
+    if eff:
+        out.append(f"Efetividade +{eff}%: mais recompensa e mais perigo; "
+                   "use em pedra que sua build termina sem morrer.")
+    if re.search(r"omens|pressagios", n):
+        out.append("Chance de omens: priorize em Ritual/unicos raros e "
+                   "confira preco de omen antes de gastar.")
+    if re.search(r"reroll|rerrolar|rerrolagens", n):
+        out.append("Rerrolagens: rerrole oferta fraca cedo, com tributo "
+                   "sobrando para adiar o que prestar.")
+    if key == "ritual" and objective not in (OBJECTIVES[5], OBJECTIVES[6]):
+        out.append("Tablet de Ritual rende mais nos objetivos Unicos "
+                   "raros ou Altares do Ritual.")
+    if not out:
+        out.append("Use na pedra com mais tamanho de grupo/monstros "
+                   "raros para esse objetivo.")
+    return out[:4]
 
 
 def analyze_item(raw, objective=OBJECTIVES[0], profile=PROFILES[0], archetype="Genérico"):
@@ -1730,7 +1780,11 @@ def main():
         popup_score.configure(text=str(note["score"]), bg=color, fg=SCORE_FG)
         popup_headline.configure(text=note["condition"], fg=color)
         popup_name.configure(text=note["title"])
-        popup_direction.configure(text=note["direction"])
+        direction = note["direction"]
+        suggestions = item.get("suggestions") or []
+        if suggestions:
+            direction += "\n💡 " + suggestions[0]
+        popup_direction.configure(text=direction)
         popup.update_idletasks()
         width = max(300, popup.winfo_reqwidth())
         height = popup.winfo_reqheight()
@@ -2183,6 +2237,8 @@ def main():
                                 f"{item['combo_score']}/100 · {pt(item['verdict'])}\n",
                          item["color_name"])
         attr_text.insert("end", tablet_assignment_text(item) + "\n", "muted")
+        for suggestion in item.get("suggestions", []):
+            attr_text.insert("end", f"💡 {suggestion}\n", "good")
         for reason in item.get("reasons", [])[:4]:
             attr_text.insert("end", f"✓ {pt(reason)}\n")
         for warning in item.get("warnings", [])[:4]:
@@ -2975,7 +3031,18 @@ def main():
         if os.environ.get("MESTRE_DEMO_POPUP"):
             toggle_panel(False)
             root.update_idletasks()
-            show_popup(demo_raws[0], "waystone")
+            if os.environ.get("MESTRE_DEMO_POPUP_TABLET"):
+                show_popup(
+                    "Classe do Item: Tabuas\nRaridade: Raro\n"
+                    "Legendary Summons\nRitual Tablet\n--------\nTABUA\n"
+                    "Adiciona Altares Ritualisticos a um Mapa\n"
+                    "Restam 10 utilizacoes\n--------\n"
+                    "18% de aumento de experiencia\n"
+                    "13% de aumento de efetividade dos monstros\n"
+                    "25% de aumento de favores adiados\n"
+                    "25% de reducao do custo de tributo\n", "tablet")
+            else:
+                show_popup(demo_raws[0], "waystone")
         else:
             toggle_panel(True)
             panel.geometry("+112+40")
