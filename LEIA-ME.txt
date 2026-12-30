@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.27 - Path of Exile 2
+MESTRE FARM OVERLAY v1.28 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -26,8 +26,8 @@ COMO USAR
 - Aba Farm: calculadora de farm no mapa. Primeira tela Moedas lucro, com
   as moedas principais primeiro (Divine, Exalted e Chaos maior/perfeito).
   Ctrl+C numa moeda soma a pilha na calculadora (todo item-moeda conta:
-  essencia, omen, runa, osso do Abismo); recopiar a mesma pilha soma de
-  novo. Campo de pesquisa acha uma moeda especifica. Sem caixinha para
+  essencia, omen, runa, osso do Abismo); a mesma pilha soma uma unica
+  vez por mapa, Ctrl+C repetido nela nao soma de novo. Campo de pesquisa acha uma moeda especifica. Sem caixinha para
   marcar: ele identifica a moeda e vai somando. Cronometro do mapa ou
   minutos, loot vendido e custo,
   Registrar mapa. Em Medias: lucro por hora/mapa, medias por periodo e

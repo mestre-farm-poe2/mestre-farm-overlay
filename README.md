@@ -37,8 +37,8 @@ primeiro conforme o seu objetivo de farm.
    tela é **Moedas lucro**, com as moedas principais primeiro (Divine,
    Exalted e Chaos, incluindo maior/perfeito) e todas as outras. **Ctrl+C
    numa moeda soma a pilha** na calculadora — todo item-moeda conta
-   (essência, omen, runa, osso do Abismo...); recopiar a mesma pilha soma
-   de novo. Use o campo **🔎 pesquisar moeda** para achar uma específica,
+   (essência, omen, runa, osso do Abismo...); a mesma pilha soma uma
+   única vez por mapa — Ctrl+C repetido nela não soma de novo. Use o campo **🔎 pesquisar moeda** para achar uma específica,
    sem caixinha para marcar: ele identifica a moeda e vai somando;
    confira a quantidade,
    use o **cronômetro do mapa** (ou minutos manuais), informe loot vendido

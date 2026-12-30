@@ -97,7 +97,7 @@ CURRENCY_KEYS = [key for key, _label in CURRENCY_TYPES]
 CURRENCY_LABELS = dict(CURRENCY_TYPES)
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.27.0"
+APP_VERSION = "1.28.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -831,6 +831,34 @@ def item_fingerprint(raw):
     lines = [" ".join(norm(line).split()) for line in (raw or "").splitlines()]
     lines = [line for line in lines if line and set(line) != {"-"}]
     return "\n".join(sorted(lines))
+
+
+class CurrencyCapture:
+    """Ctrl+C em moeda: a mesma pilha soma uma unica vez por mapa.
+
+    Identidade = moeda + quantidade da pilha (item_fingerprint do texto
+    copiado, ignorando espacos/caixa/ordem). Apertar Ctrl+C repetido no
+    mesmo item nao soma de novo; pilha diferente (outra moeda ou outra
+    quantidade) soma normalmente. clear() ao registrar o mapa libera
+    copiar as mesmas pilhas no proximo mapa.
+    """
+
+    def __init__(self):
+        self.seen = set()
+
+    def clear(self):
+        self.seen = set()
+
+    def add(self, raw):
+        """Retorna (status, parsed): added/duplicate/ignored."""
+        parsed = parse_currency_text(raw)
+        if not parsed:
+            return "ignored", None
+        fp = item_fingerprint(raw)
+        if fp in self.seen:
+            return "duplicate", parsed
+        self.seen.add(fp)
+        return "added", parsed
 
 
 def low_score_capture_indexes(ranked, threshold=50):
@@ -2730,8 +2758,9 @@ def main():
     moedas_frame = tk.Frame(farm_frame, bg=PANEL)
     tk.Label(moedas_frame,
              text="Ctrl+C numa moeda soma a pilha aqui (Divine, Exalted, "
-                  "Chaos maior/perfeito e todo item-moeda). Recopiar a mesma "
-                  "pilha soma de novo. Valor = quanto 1 moeda vale em Divine.",
+                  "Chaos maior/perfeito e todo item-moeda). A mesma pilha soma "
+                  "uma unica vez: Ctrl+C repetido nela nao soma de novo. "
+                  "Valor = quanto 1 moeda vale em Divine.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=410,
              font=(FONT, 8)).pack(fill="x", pady=(2, 4))
     search_row = tk.Frame(moedas_frame, bg=PANEL)
@@ -2776,6 +2805,7 @@ def main():
     farm_currency_vars = {}
     farm_currency_rows = {}
     farm_currency_labels = {}
+    currency_capture = CurrencyCapture()
     dynamic_saved = settings.get("farm_currency_labels") or {}
     if isinstance(dynamic_saved, dict):
         farm_currency_labels.update({str(k): str(v) for k, v in dynamic_saved.items()})
@@ -3004,6 +3034,7 @@ def main():
             save_log(state["farm_entries"])
         for vars_ in farm_currency_vars.values():
             vars_[0].set("")
+        currency_capture.clear()
         farm_loot_var.set(""); farm_cost_var.set("")
         reset_timer()
         draw_farm_stats()
@@ -3384,6 +3415,17 @@ def main():
         clipboard_gate.reset(raw, clipboard_sequence())
 
     def clear_all():
+        if state["tab"] == "💰 Farm":
+            # Limpar na aba Farm recomeca a contagem de moedas: zera as
+            # quantidades (mantem valores/cotacoes) e libera recopiar as
+            # mesmas pilhas, que voltam a somar uma vez.
+            for vars_ in farm_currency_vars.values():
+                vars_[0].set("")
+            currency_capture.clear()
+            reset_clipboard_gate()
+            refresh("Contagem de moedas limpa. Ctrl+C nas moedas para "
+                    "recomeçar a somar.")
+            return
         if state["tab"] == "🎯 Uma por uma":
             capture.clear(); capture_tablets.clear()
             state["selected"] = state["selected_tablet"] = None
@@ -3978,17 +4020,24 @@ def main():
                 "Copie a próxima com Ctrl+C.")
 
 
-    def show_currency_popup(parsed, total):
+    def show_currency_popup(parsed, total, duplicate=False):
         """Pop-up da moeda somada: +pilha e total na calculadora."""
         popup_state["kind"] = "currency"
         popup.configure(highlightbackground=GOLD)
-        popup_score.configure(text=f"+{parsed['quantity']}", bg=GOLD,
-                              fg=SCORE_FG)
-        popup_headline.configure(text="💰 MOEDA SOMADA", fg=GOLD)
+        if duplicate:
+            popup_score.configure(text="=", bg=GOLD, fg=SCORE_FG)
+            popup_headline.configure(text="⚠ MOEDA JÁ SOMADA", fg=GOLD)
+            popup_direction.configure(
+                text="Essa pilha já entrou uma vez e não somou de novo. "
+                     f"Total na calculadora: {total:g}.")
+        else:
+            popup_score.configure(text=f"+{parsed['quantity']}", bg=GOLD,
+                                  fg=SCORE_FG)
+            popup_headline.configure(text="💰 MOEDA SOMADA", fg=GOLD)
+            popup_direction.configure(
+                text=f"Total na calculadora: {total:g} · clique para abrir "
+                     "a aba Farm e registrar o mapa.")
         popup_name.configure(text=parsed["label"])
-        popup_direction.configure(
-            text=f"Total na calculadora: {total:g} · clique para abrir "
-                 "a aba Farm e registrar o mapa.")
         popup.update_idletasks()
         width = max(300, popup.winfo_reqwidth())
         height = popup.winfo_reqheight()
@@ -4014,11 +4063,17 @@ def main():
         """Ctrl+C em moeda: soma a pilha na calculadora de farm."""
         if capture.paused:
             return None
-        parsed = parse_currency_text(raw)
+        status, parsed = currency_capture.add(raw)
         if not parsed:
             return None
         key, label = parsed["key"], parsed["label"]
         qty_var, _value_var = add_currency_row(key, label)
+        if status == "duplicate":
+            total = parse_farm_number(qty_var.get())
+            show_currency_popup(parsed, total, duplicate=True)
+            refresh(f"⚠ {label}: essa pilha já foi somada uma vez, "
+                    f"Ctrl+C repetido não soma de novo (total {total:g}).")
+            return parsed
         total = parse_farm_number(qty_var.get()) + parsed["quantity"]
         qty_var.set(f"{total:g}")
         save_farm_currency_settings()

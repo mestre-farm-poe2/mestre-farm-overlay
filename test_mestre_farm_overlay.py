@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.27.0"
+assert APP_VERSION == "1.28.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -804,3 +804,30 @@ assert "sem caixinha para marcar" in _src
 assert _src.count("tk.Checkbutton") == 1
 assert "Pausar captura automática" in _src
 print("SEM CAIXINHAS MOEDA v1.27 OK")
+
+
+# --- v1.28: Ctrl+C repetido na mesma pilha nao soma de novo ---
+from mestre_farm_overlay import CurrencyCapture
+_cc = CurrencyCapture()
+_pilha = ("Item Class: Stackable Currency\nRarity: Currency\n"
+          "Divine Orb\n--------\nStack Size: 3/10\n")
+assert _cc.add(_pilha)[0] == "added"
+assert _cc.add(_pilha)[0] == "duplicate"  # Ctrl+C repetido: so uma vez
+assert _cc.add(_pilha)[0] == "duplicate"
+# pilha diferente (outra quantidade/moeda) soma normalmente
+assert _cc.add(_pilha.replace("3/10", "5/10"))[0] == "added"
+assert _cc.add("Classe do Item: Moeda Empilhavel\nRaridade: Moeda\n"
+               "Orbe do Caos Perfeito\n--------\nTamanho da pilha: 5/20\n")[0] == "added"
+assert _cc.add("texto qualquer solto")[0] == "ignored"
+_cc.clear()  # registrar o mapa libera o proximo mapa
+assert _cc.add(_pilha)[0] == "added"
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "MOEDA JÁ SOMADA" in _src and "currency_capture.clear()" in _src
+assert "recopiar a mesma pilha soma" not in _src.lower()
+print("MOEDA DUPLICADA v1.28 OK")
+
+# Limpar na aba Farm zera a contagem de moedas e libera recopiar
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert 'if state["tab"] == "💰 Farm":' in _src
+assert "Contagem de moedas limpa" in _src
+print("LIMPAR MOEDAS FARM OK")
