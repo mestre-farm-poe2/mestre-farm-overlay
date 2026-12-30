@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.34.0"
+assert APP_VERSION == "1.35.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -529,7 +529,7 @@ print("TABLETS PT/EN CAPTURA + RANKING OK")
 _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert 'text="⬆ Atualizar", bg="#b7791f", fg="#ffffff"' in _src
 assert 'bg="#ffffff", fg="#1a1207"' not in _src
-assert "update_btn.pack_forget()" in _src
+assert "Botao sempre visivel" in _src
 assert "Atualizar agora" not in _src
 assert "Atualizar v{info" not in _src
 print("BOTAO ATUALIZAR DOURADO SO COM UPDATE OK")
@@ -903,7 +903,7 @@ _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert "Taxas automáticas" in _src and "refresh_currency_rates" in _src
 assert "Copiado:" in _src and "divine_in_chaos" in _src
 # topo some na aba Farm e volta nas outras
-assert 'if name != "💰 Farm":' in _src and "top_frame.pack_forget()" in _src
+assert 'name not in ("💰 Farm", "⚙ Opções")' in _src and "top_frame.pack_forget()" in _src
 # abas de baixo: so Uma por uma, Pedras, Tablets, Combo, Farm
 assert '("🎯 Uma por uma", "🎯 Uma por uma")' in _src
 assert '("🏆 Melhores", "🏆 Top")' not in _src
@@ -982,3 +982,10 @@ assert all(c[1] == "experiência" for c in common_tablet_combo("Geral","XP"))
 assert "6 mods" in common_stone_text("Geral","Moedas")
 assert "sobrevivível" in common_stone_text("Templo","Cristais/Infusores")
 print("COMBINACOES VALIDADAS v1.34 OK")
+
+_src=open("mestre_farm_overlay.py",encoding="utf-8").read()
+assert 'name not in ("💰 Farm", "⚙ Opções")' in _src
+print("ENGRENAGEM OPCOES SEM COMBINACAO OK")
+
+assert "Botao sempre visivel" in _src
+print("BOTAO ATUALIZAR SEMPRE VISIVEL OK")

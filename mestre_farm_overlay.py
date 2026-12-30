@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.34 - Path of Exile 2
+Mestre Farm Overlay v1.35 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -130,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.34.0"
+APP_VERSION = "1.35.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -4287,15 +4287,14 @@ def main():
             loading["win"] = None
 
     def _draw_update_btn():
+        # Botao sempre visivel no topo (pedido Rafael): sem versao nova,
+        # clicar verifica; com versao nova, clicar atualiza.
         info = state.get("update")
-        if info and not state.get("update_busy"):
-            update_btn.configure(text="⬆ Atualizar", bg="#b7791f",
-                                 fg="#ffffff")
-            if not update_btn.winfo_ismapped():
-                update_btn.pack(side="right", padx=3, pady=3,
-                                before=hide_btn)
-        else:
-            update_btn.pack_forget()
+        update_btn.configure(text="⬆ Atualizar", bg="#b7791f",
+                             fg="#ffffff")
+        if not update_btn.winfo_ismapped():
+            update_btn.pack(side="right", padx=3, pady=3,
+                            before=hide_btn)
         draw_icon()
 
     def _update_found(info, manual=False):
@@ -4402,7 +4401,7 @@ def main():
         refresh("✔ Atualização terminou! Fechando e reabrindo…")
         root.after(1600, _restart_app)
 
-    update_btn.configure(command=apply_update)
+    update_btn.configure(command=lambda: apply_update() if state.get('update') else check_updates(manual=True))
 
     def generate_combination():
         refresh()
@@ -4526,7 +4525,7 @@ def main():
         # Na aba moedas/farm, sem titulos de cima (farm/objetivos/modo):
         # a calculadora ganha a tela inteira. Nas outras abas, volta.
         top_frame.pack_forget()
-        if name != "💰 Farm":
+        if name not in ("💰 Farm", "⚙ Opções"):
             top_frame.pack(fill="x", before=clear_row)
         if name == "🎯 Uma por uma":
             single_frame.pack(fill="x", pady=(6, 0), before=clear_row)

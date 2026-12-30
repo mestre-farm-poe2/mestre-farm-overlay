@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.34 - Path of Exile 2
+MESTRE FARM OVERLAY v1.35 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -16,7 +16,7 @@ COMO USAR
   tabuas mais usadas naquela mecanica/objetivo, imagem real da tabua e
   nome pequenininho embaixo e a pedra mais comum com caracteristicas;
 troca junto com mecanica/objetivo. Combinacoes validadas com referencias
-da comunidade (v1.34).
+da comunidade (v1.35).
 - Ctrl+C numa pedra/tablet: aparece um pop-up ao lado do icone, mesmo com a
   telinha fechada, com a nota, a cor da faixa e se e BOA ou RUIM para o
   objetivo. Ele some sozinho; clicar nele abre a telinha. Tablet verificada
