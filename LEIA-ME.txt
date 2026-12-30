@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.35 - Path of Exile 2
+MESTRE FARM OVERLAY v1.36 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -7,6 +7,7 @@ COMO ABRIR
 - Copiar so o .exe sozinho nao funciona: ele precisa das pastas app e runtime.
 
 COMO USAR
+- Botao Atualizar so aparece se tiver atualizacao; sem versao nova fica escondido (verificar manualmente em Opcoes).
 - Clique no icone pequeno sobre o jogo para abrir a telinha (arraste para mover).
 - Escolha 1) a mecanica (Geral, Ritual, Fenda, Abismo, Delirio, Expedicao,
   Templo, Supervisor/Chefes) e 2) o que farmar dentro dela, com o objetivo
@@ -16,7 +17,7 @@ COMO USAR
   tabuas mais usadas naquela mecanica/objetivo, imagem real da tabua e
   nome pequenininho embaixo e a pedra mais comum com caracteristicas;
 troca junto com mecanica/objetivo. Combinacoes validadas com referencias
-da comunidade (v1.35).
+da comunidade (v1.36).
 - Ctrl+C numa pedra/tablet: aparece um pop-up ao lado do icone, mesmo com a
   telinha fechada, com a nota, a cor da faixa e se e BOA ou RUIM para o
   objetivo. Ele some sozinho; clicar nele abre a telinha. Tablet verificada

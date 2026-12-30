@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.35.0"
+assert APP_VERSION == "1.36.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -529,7 +529,7 @@ print("TABLETS PT/EN CAPTURA + RANKING OK")
 _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert 'text="⬆ Atualizar", bg="#b7791f", fg="#ffffff"' in _src
 assert 'bg="#ffffff", fg="#1a1207"' not in _src
-assert "Botao sempre visivel" in _src
+assert "Botao Atualizar so aparece se tiver atualizacao" in _src
 assert "Atualizar agora" not in _src
 assert "Atualizar v{info" not in _src
 print("BOTAO ATUALIZAR DOURADO SO COM UPDATE OK")
@@ -987,5 +987,11 @@ _src=open("mestre_farm_overlay.py",encoding="utf-8").read()
 assert 'name not in ("💰 Farm", "⚙ Opções")' in _src
 print("ENGRENAGEM OPCOES SEM COMBINACAO OK")
 
-assert "Botao sempre visivel" in _src
-print("BOTAO ATUALIZAR SEMPRE VISIVEL OK")
+assert "Botao Atualizar so aparece se tiver atualizacao" in _src
+print("BOTAO ATUALIZAR SO COM ATUALIZACAO OK")
+
+# --- v1.36: botao Atualizar so aparece se tiver atualizacao ---
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "Botao Atualizar so aparece se tiver atualizacao" in _src
+assert "update_btn.pack_forget()" in _src
+print("BOTAO ATUALIZAR SO COM ATUALIZACAO OK")

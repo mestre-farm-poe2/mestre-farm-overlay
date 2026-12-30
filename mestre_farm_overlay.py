@@ -130,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.35.0"
+APP_VERSION = "1.36.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -4287,14 +4287,18 @@ def main():
             loading["win"] = None
 
     def _draw_update_btn():
-        # Botao sempre visivel no topo (pedido Rafael): sem versao nova,
-        # clicar verifica; com versao nova, clicar atualiza.
+        # Botao Atualizar so aparece se tiver atualizacao (pedido Rafael).
+        # Sem versao nova fica escondido; verificar manualmente continua
+        # em Opcoes > Verificar atualizacoes. Dourado quando aparece.
         info = state.get("update")
-        update_btn.configure(text="⬆ Atualizar", bg="#b7791f",
-                             fg="#ffffff")
-        if not update_btn.winfo_ismapped():
-            update_btn.pack(side="right", padx=3, pady=3,
-                            before=hide_btn)
+        if info:
+            update_btn.configure(text=T("⬆ Atualizar"), bg="#b7791f",
+                                 fg="#ffffff")
+            if not update_btn.winfo_ismapped():
+                update_btn.pack(side="right", padx=3, pady=3,
+                                before=hide_btn)
+        elif update_btn.winfo_ismapped():
+            update_btn.pack_forget()
         draw_icon()
 
     def _update_found(info, manual=False):
