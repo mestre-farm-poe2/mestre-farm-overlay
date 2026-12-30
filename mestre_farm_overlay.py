@@ -1615,7 +1615,7 @@ def main():
     tabbar = tk.Frame(panel, bg=TAB_BG, highlightbackground=BORDER, highlightthickness=1)
     tabbar.pack(side="bottom", fill="x", padx=10, pady=(0, 8))
     tab_btns = {}
-    for name in ("Pedras", "Tablets", "Opções"):
+    for name in ("Pedras", "Tablets", "🔍 Detalhe", "Opções"):
         b = tk.Button(tabbar, text=name, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground=ACCENT_LIGHT,
                       font=(FONT, 10, "bold"), padx=8, pady=4)
@@ -1729,10 +1729,10 @@ def main():
     rows = make_balls(stones_frame)
     tablet_rows = make_rows(tablets_frame)
 
+    # Detalhe fica na aba propria (🔍 Detalhe), grande e sem rolar apertado.
     attr_box = tk.Frame(content, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
-    attr_box.pack(fill="both", expand=True, pady=(4, 0))
     attr_text = tk.Text(attr_box, wrap="word", bg=PANEL, fg=CREAM, relief="flat",
-                        font=(FONT, 9), padx=8, pady=3, width=52, height=2)
+                        font=(FONT, 11), padx=10, pady=6, width=48, height=18)
     attr_text.pack(fill="both", expand=True)
     attr_text.tag_configure("head", foreground=GOLD, font=(FONT, 11, "bold"))
     attr_text.tag_configure("muted", foreground=MUTED)
@@ -1871,7 +1871,7 @@ def main():
     for row in rows:
         for wd in (row["frame"], row["ball"], row["badge"], row["name"]):
             wd.bind("<Button-1>", lambda e, r=row: r["capture_index"] is not None
-                    and show_attrs(r["capture_index"]))
+                    and (show_attrs(r["capture_index"]), show_tab("🔍 Detalhe")))
             wd.bind("<Enter>", lambda e, r=row: r["capture_index"] is not None
                     and show_tip(r["capture_index"], e))
             wd.bind("<Leave>", lambda e: hide_tip())
@@ -2003,7 +2003,7 @@ def main():
         for wd in (row["frame"], row["ball"], row["pos"], row["name"], row["sub"],
                    row["score"]):
             wd.bind("<Button-1>", lambda e, r=row: r["capture_index"] is not None
-                    and show_tablet_attrs(r["capture_index"]))
+                    and (show_tablet_attrs(r["capture_index"]), show_tab("🔍 Detalhe")))
             wd.bind("<Enter>", lambda e, r=row: r["capture_index"] is not None
                     and show_tablet_tip(r["capture_index"], e))
             wd.bind("<Leave>", lambda e: hide_tip())
@@ -2210,30 +2210,35 @@ def main():
         for n, b in tab_btns.items():
             b.configure(bg=TAB_ACTIVE if n == name else TAB_BG,
                         fg="#14100a" if n == name else CREAM)
-        for frame in (stones_frame, tablets_frame, options_frame):
+        for frame in (stones_frame, tablets_frame, options_frame, attr_box):
             frame.pack_forget()
         stones_head.pack_forget()
         tablets_head.pack_forget()
         if name == "Tablets":
             # todas as 10 tablets, ordenadas, com a pedra indicada
-            tablets_head.pack(fill="x", pady=(6, 2), before=attr_box)
-            tablets_frame.pack(fill="x", before=attr_box)
+            tablets_head.pack(fill="x", pady=(6, 2), before=clear_row)
+            tablets_frame.pack(fill="x", before=clear_row)
             for row in tablet_rows:
                 row["frame"].pack(fill="x", pady=1)
             msg.configure(text="Copie as tablets que você tem na sua bag")
             refresh("Cada Ctrl+C numa tablet entra ordenada e eu indico "
                     "em qual pedra ela combina melhor.")
         elif name == "Opções":
-            options_frame.pack(fill="x", before=attr_box)
+            options_frame.pack(fill="x", before=clear_row)
             msg.configure(text="Opções do Mestre Farm")
             refresh("Perfil e tipo de personagem ajustam o peso do perigo "
                     "no ranking.")
+        elif name == "🔍 Detalhe":
+            attr_box.pack(fill="both", expand=True, pady=(4, 0), before=clear_row)
+            msg.configure(text="Detalhe da pedra/tablet selecionada")
+            refresh("Clique numa pedra ou tablet para ver nota, motivos, "
+                    "cuidados e atributos aqui, sem apertar.")
         else:
             # Layout C: bolinhas das pedras + top 5 tablets embaixo
-            stones_head.pack(fill="x", pady=(5, 2), before=attr_box)
-            stones_frame.pack(fill="x", before=attr_box)
-            tablets_head.pack(fill="x", pady=(6, 2), before=attr_box)
-            tablets_frame.pack(fill="x", before=attr_box)
+            stones_head.pack(fill="x", pady=(5, 2), before=clear_row)
+            stones_frame.pack(fill="x", before=clear_row)
+            tablets_head.pack(fill="x", pady=(6, 2), before=clear_row)
+            tablets_frame.pack(fill="x", before=clear_row)
             for idx, row in enumerate(tablet_rows):
                 if idx < 5:
                     row["frame"].pack(fill="x", pady=1)
