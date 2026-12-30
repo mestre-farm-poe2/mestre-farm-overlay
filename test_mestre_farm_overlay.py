@@ -406,3 +406,49 @@ assert low_score_capture_indexes(_ranked_fake) == [1, 3]
 _cap2 = StoneCapture(10); _cap2.raws = ["a", "b", "c", "d"]
 assert _cap2.remove_indexes([1, 3]) == 2 and _cap2.raws == ["a", "c"]
 print("DUPLICADA IGNORADA + REMOVER ABAIXO DE 50 OK")
+
+# --- v1.15: tablet/pedra em portugues (formato do Rafael) ---
+from mestre_farm_overlay import is_tablet_text, is_waystone_text, analyze_item, StoneCapture as _SC
+TABLET_PT_RAFAEL = """Classe do Item: Tábuas
+Raridade: Raro
+Legendary Summons
+Ritual Tablet
+--------
+TÁBUA
+--------
+Adiciona Altares Ritualísticos a um Mapa
+Restam 10 utilizações
+--------
+Nível do Item: 79
+--------
+18% de aumento de Tributo de Monstros sacrificados em Altares Ritualísticos
+35% de aumento da chance de Presságios
+Mapa tem 30% de aumento no número de Monstros Raros
+"""
+assert is_tablet_text(TABLET_PT_RAFAEL), "tablet PT nao reconhecida"
+_item = analyze_item(TABLET_PT_RAFAEL, OBJECTIVES[6])
+assert _item["kind"] == "tablet" and _item["tablet_key"] == "ritual" and _item["uses"] == 10, _item
+assert _SC(10, kind="tablet").add(TABLET_PT_RAFAEL) == "added"
+WAYSTONE_PT_RAFAEL = """Classe do Item: Pedras-Guia
+Raridade: Raro
+Blasted Course
+Pedra-Guia (Nível 15)
+--------
+Nível dos Monstros: 79
+Renascimentos Disponíveis: 0
+Raridade de Itens: +30%
+Tamanho de Grupos de Monstros: +14%
+Raridade de Monstros: +23%
+Efetividade dos Monstros: +16%
+Chance de obtenção de Pedra-Guia: +85%
+--------
+Nível do Item: 80
+--------
++23% de vida de monstro
+Monstros causam 15% do dano como dano de fogo adicional
+Corrompido
+"""
+assert is_waystone_text(WAYSTONE_PT_RAFAEL), "pedra PT nao reconhecida"
+_item2 = analyze_item(WAYSTONE_PT_RAFAEL, OBJECTIVES[0])
+assert _item2["kind"] == "waystone" and _item2["score"] > 0, _item2
+print("TABLET/PEDRA PT+EN OK", _item["title"], _item["score"], "|", _item2["title"], _item2["score"])

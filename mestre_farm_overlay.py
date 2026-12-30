@@ -126,7 +126,7 @@ def count_mod_lines(raw):
                 continue
             if any(x in sn for x in [
                 "item level", "nivel do item", "can be used", "pode ser usado",
-                "corrupted", "corrompido", "uses remaining", "usos restantes",
+                "corrupted", "corrompido", "uses remaining", "usos restantes", "utilizacoes", "restam ",
                 "adds ", "adiciona ", "map device", "dispositivo de mapa",
                 "rarity:", "raridade:", "item class", "classe do item",
                 "monster level", "nivel dos monstros", "revives available",
@@ -163,7 +163,7 @@ TABLET_TYPES = [
     ("breach", "Fenda (Breach)", ["breach", "fenda"]),
     ("abyss", "Abissal (Abyss)", ["abyss", "abissal", "abismo"]),
     ("delirium", "Delírio", ["delirium", "delirio"]),
-    ("ritual", "Ritual", ["ritual"]),
+    ("ritual", "Ritual", ["ritual", "ritualisticos", "altares"]),
     ("expedition", "Expedição", ["expedition", "expedicao"]),
     ("overseer", "Supervisor (Overseer)", ["overseer", "supervisor"]),
     ("temple", "Templo", ["temple", "templo"]),
@@ -185,7 +185,7 @@ GOOD_TABLET_PATTERNS = [
     (r"reroll.*favour|rerrolar.*favor|additional reroll|rerrolagens adicionais", 14, "mais rerrolagens no Ritual"),
     (r"reduced.*reroll|rerrolar.*custo reduzido|defer|adiar.*favor", 10, "rerrolar/adiar mais barato no Ritual"),
     (r"freedom of faith|liberdade da fe", 18, "Freedom of Faith: dobra rerrolagens do Ritual"),
-    (r"additional.*altar|altar adicional|altares adicionais", 12, "altar adicional"),
+    (r"additional.*altar|altar adicional|altares adicionais|adiciona .*altares|altares ritualisticos|altares do ritual", 12, "altar adicional"),
     (r"simulacrum|fragmentos do simulacro", 10, "fragmentos de Delirio aumentados"),
     (r"verisium", 8, "Verisium aumentado"),
     (r"additional abyss|abismos adicionais|quatro abismos|four additional", 14, "abismos adicionais"),
@@ -196,11 +196,19 @@ GOOD_TABLET_PATTERNS = [
 
 def detect_kind(raw):
     n = norm(raw)
-    if "tablet" in n or "tabua" in n or "precursor" in n or "uses remaining" in n or "usos restantes" in n:
+    if any(x in n for x in ["tablet", "tabua", "precursor", "uses remaining",
+                            "usos restantes", "utilizacoes", "altares ritualisticos"]):
         return "tablet"
-    if "waystone" in n or "pedra-guia" in n or "pedra guia" in n:
+    if any(x in n for x in ["waystone", "pedra-guia", "pedra guia",
+                            "renascimentos disponiveis", "revives available"]):
         return "waystone"
     return "unknown"
+
+
+USES_PATTERNS = [r"(\d+)\s*uses remaining", r"(\d+)\s*usos restantes",
+                 r"usos restantes:\s*(\d+)", r"restam\s*(\d+)\s*utilizacoes",
+                 r"(\d+)\s*utilizacoes restantes", r"utilizacoes restantes:\s*(\d+)",
+                 r"restam\s*(\d+)\s*usos", r"(\d+)\s*uses left"]
 
 
 def tablet_type(raw):
@@ -239,12 +247,12 @@ def analyze_waystone(raw, objective, profile, archetype="Genérico"):
     n = norm(raw)
     tier = first_number([r"tier\s*(\d+)", r"nivel\s*(\d+)\s*\)", r"pedra-guia\s*\(?(\d+)"], n)
     tier = int(tier) if tier else 0
-    revives = first_number([r"revives available:\s*(\d+)", r"revives disponiveis:\s*(\d+)", r"ressurreicoes disponiveis:\s*(\d+)"], n)
+    revives = first_number([r"revives available:\s*(\d+)", r"revives disponiveis:\s*(\d+)", r"ressurreicoes disponiveis:\s*(\d+)", r"renascimentos disponiveis:\s*(\d+)"], n)
     item_rarity = prop_value(n, ["item rarity", "raridade de itens", "raridade dos itens"])
-    pack = prop_value(n, ["pack size", "tamanho do grupo", "tamanho de grupo"])
+    pack = prop_value(n, ["pack size", "tamanho do grupo", "tamanho de grupo", "tamanho de grupos de monstros", "tamanho do grupo de monstros"])
     monster_rarity = prop_value(n, ["monster rarity", "raridade dos monstros"])
     effectiveness = prop_value(n, ["monster effectiveness", "efetividade dos monstros"])
-    waystone_drop = prop_value(n, ["waystone drop chance", "chance de pedra-guia", "chance de cair pedra-guia", "chance de pedras-guia"])
+    waystone_drop = prop_value(n, ["waystone drop chance", "chance de pedra-guia", "chance de cair pedra-guia", "chance de pedras-guia", "chance de obtencao de pedra-guia", "chance de obtencao de pedras-guia"])
     mods = count_mod_lines(raw)
     mod_count = len(mods)
     # Se o texto veio sem separadores, estima pelos revives quando possivel.
@@ -348,7 +356,7 @@ def analyze_waystone(raw, objective, profile, archetype="Genérico"):
 def analyze_tablet(raw, objective, profile):
     n = norm(raw)
     key, label = tablet_type(raw)
-    uses = first_number([r"(\d+)\s*uses remaining", r"(\d+)\s*usos restantes", r"usos restantes:\s*(\d+)"], n)
+    uses = first_number(USES_PATTERNS, n)
     uses = int(uses) if uses is not None else 10
     reasons, warnings = [], []
     base_by_objective = {
@@ -433,8 +441,9 @@ def is_waystone_text(raw):
     if not raw or detect_kind(raw) != "waystone":
         return False
     n = norm(raw)
-    has_header = ("item class:" in n or "classe do item:" in n
-                  or "rarity:" in n or "raridade:" in n)
+    has_header = any(x in n for x in ["item class:", "classe do item:", "classe:",
+                                      "rarity:", "raridade:"]) or bool(
+        re.search(r"waystone\s*\(tier\s*\d+\)|pedra-guia\s*\(nivel\s*\d+\)", n))
     has_tier = bool(re.search(r"waystone\s*\(tier\s*\d+\)|pedra-guia\s*\(nivel\s*\d+\)"
                               r"|tier\s*\d+|nivel\s*\d+\s*\)", n))
     return has_header and has_tier
@@ -446,10 +455,10 @@ def is_tablet_text(raw):
     if not raw or detect_kind(raw) != "tablet":
         return False
     n = norm(raw)
-    has_header = ("item class:" in n or "classe do item:" in n
-                  or "rarity:" in n or "raridade:" in n)
-    has_uses = bool(re.search(r"\d+\s*uses remaining|\d+\s*usos restantes"
-                              r"|usos restantes:\s*\d+", n))
+    has_header = any(x in n for x in ["item class:", "classe do item:", "classe:",
+                                      "rarity:", "raridade:"]) or bool(
+        re.search(r"(?m)^(tablet|tabua|ritual tablet|.* tablet|tabua .*)$", n))
+    has_uses = first_number(USES_PATTERNS, n) is not None
     return has_header and has_uses
 
 
