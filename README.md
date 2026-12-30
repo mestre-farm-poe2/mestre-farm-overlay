@@ -34,8 +34,8 @@ primeiro conforme o seu objetivo de farm.
    Cores da nota: **vermelho** abaixo de 50, **amarelo** de 50 a 59,
    **intermediária** de 60 a 69 e **verde** de 70 para cima.
 6. Na aba **💰 Farm** fica a **calculadora de farm no mapa**: a primeira
-   tela é **Moedas lucro**, com as moedas principais primeiro (Divine,
-   Exalted e Chaos, incluindo maior/perfeito) e todas as outras. **Ctrl+C
+   tela é **Moedas lucro**, sem lista fixa: só aparecem as moedas copiadas,
+   com nome e quantidade. **Ctrl+C
    numa moeda soma a pilha** na calculadora — todo item-moeda conta
    (essência, omen, runa, osso do Abismo...); a mesma pilha soma uma
    única vez por mapa — Ctrl+C repetido nela não soma de novo. Use o campo **🔎 pesquisar moeda** para achar uma específica,

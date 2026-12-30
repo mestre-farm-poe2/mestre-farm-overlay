@@ -23,8 +23,8 @@ COMO USAR
   ordenada da melhor para a pior, com nota e cor.
 - Cores da nota: vermelho abaixo de 50, amarelo de 50 a 59, intermediaria
   de 60 a 69 e verde de 70 para cima.
-- Aba Farm: calculadora de farm no mapa. Primeira tela Moedas lucro, com
-  as moedas principais primeiro (Divine, Exalted e Chaos maior/perfeito).
+- Aba Farm: calculadora de farm no mapa. Primeira tela Moedas lucro, sem lista fixa: so aparecem as moedas
+  copiadas com Ctrl+C, com nome e quantidade.
   Ctrl+C numa moeda soma a pilha na calculadora (todo item-moeda conta:
   essencia, omen, runa, osso do Abismo); a mesma pilha soma uma unica
   vez por mapa, Ctrl+C repetido nela nao soma de novo. Campo de pesquisa acha uma moeda especifica. Sem caixinha para
@@ -54,9 +54,10 @@ ATUALIZACOES
   (github.com/mestre-farm-poe2/mestre-farm-overlay).
 - Ao verificar/baixar aparece telinha de carregamento; quando a atualizacao
   termina, ele avisa e fecha/reabre o aplicativo automaticamente.
-- Quando sair versao nova, aparece selo no icone e o botao dourado "Atualizar" (so aparece
-  quando ha atualizacao disponivel):
-  um clique baixa, aplica (com backup) e reinicia o programa.
+- Quando sair versao nova, a atualizacao comeca automatica ao verificar:
+  baixa, aplica (com backup) e reinicia o programa, sem apertar botao.
+  O botao dourado "Atualizar" so aparece se a automatica falhar, para
+  tentar de novo.
 
 SEGURANCA
 - Nao le memoria do jogo, nao modifica o cliente e nao automatiza o personagem.

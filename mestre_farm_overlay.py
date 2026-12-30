@@ -2757,8 +2757,8 @@ def main():
 
     moedas_frame = tk.Frame(farm_frame, bg=PANEL)
     tk.Label(moedas_frame,
-             text="Ctrl+C numa moeda soma a pilha aqui (Divine, Exalted, "
-                  "Chaos maior/perfeito e todo item-moeda). A mesma pilha soma "
+             text="Ctrl+C numa moeda soma a pilha aqui: só aparecem as moedas "
+                  "copiadas, com nome e quantidade. A mesma pilha soma "
                   "uma unica vez: Ctrl+C repetido nela nao soma de novo. "
                   "Valor = quanto 1 moeda vale em Divine.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=410,
@@ -2813,9 +2813,18 @@ def main():
         if isinstance(_entry.get("currency_labels"), dict):
             farm_currency_labels.update(_entry["currency_labels"])
 
+    moedas_empty = tk.Label(
+        moedas_inner, bg=PANEL, fg=MUTED, anchor="w", justify="left",
+        wraplength=400, font=(FONT, 9),
+        text="Nenhuma moeda ainda. Copie moedas com Ctrl+C na bag: "
+             "só aparecem aqui as copiadas, com nome e quantidade.")
+    moedas_empty.pack(fill="x", pady=6)
+
     def add_currency_row(key, label):
+        # Sem lista fixa: a linha so nasce quando a moeda e copiada.
         if key in farm_currency_vars:
             return farm_currency_vars[key]
+        moedas_empty.pack_forget()
         row = tk.Frame(moedas_inner, bg=PANEL)
         row.pack(fill="x", pady=1)
         qty_var = tk.StringVar(value="")
@@ -2837,11 +2846,14 @@ def main():
             farm_currency_labels[key] = label
         return farm_currency_vars[key]
 
-    for key, label in CURRENCY_TYPES:
-        add_currency_row(key, label)
-    for key, label in list(farm_currency_labels.items()):
-        if key not in CURRENCY_LABELS:
-            add_currency_row(key, label)
+    def clear_currency_rows():
+        """Some com as linhas: volta a mostrar so o que for copiado."""
+        for row in farm_currency_rows.values():
+            row.destroy()
+        farm_currency_rows.clear()
+        farm_currency_vars.clear()
+        moedas_empty.pack(fill="x", pady=6)
+        _moedas_resize()
 
     def filter_currency_rows(*_args):
         """Pesquisa de moeda especifica: filtra a lista pelo nome."""
@@ -3032,8 +3044,7 @@ def main():
         state["farm_entries"].append(entry)
         if not os.environ.get("MESTRE_DEMO"):
             save_log(state["farm_entries"])
-        for vars_ in farm_currency_vars.values():
-            vars_[0].set("")
+        clear_currency_rows()
         currency_capture.clear()
         farm_loot_var.set(""); farm_cost_var.set("")
         reset_timer()
@@ -3419,8 +3430,8 @@ def main():
             # Limpar na aba Farm recomeca a contagem de moedas: zera as
             # quantidades (mantem valores/cotacoes) e libera recopiar as
             # mesmas pilhas, que voltam a somar uma vez.
-            for vars_ in farm_currency_vars.values():
-                vars_[0].set("")
+            save_farm_currency_settings()
+            clear_currency_rows()
             currency_capture.clear()
             reset_clipboard_gate()
             refresh("Contagem de moedas limpa. Ctrl+C nas moedas para "
@@ -3616,10 +3627,19 @@ def main():
         state["update"] = info
         _draw_update_btn()
         if info:
-            refresh(f"⬆ Versão nova v{info['version']} disponível! "
-                    "Clique em ⬆ Atualizar para baixar e atualizar.")
-            if not state["panel_open"]:
-                toggle_panel(True)
+            # Atualizacao automatica: achou versao nova, comeca a baixar
+            # e aplicar sozinho, sem apertar botao. Se falhar, o botao
+            # fica para tentar de novo manualmente (sem loop automatico
+            # na mesma versao nesta abertura).
+            if state.get("update_failed_version") == info["version"]:
+                refresh(f"⬆ Versão nova v{info['version']} disponível! "
+                        "Clique em ⬆ Atualizar para tentar de novo.")
+                if not state["panel_open"]:
+                    toggle_panel(True)
+            else:
+                refresh(f"⬆ Versão nova v{info['version']} encontrada! "
+                        "Atualizando automaticamente…")
+                apply_update()
         elif manual:
             show_loading("✔ Verificação terminou",
                          f"Você já está na versão mais nova (v{APP_VERSION}).")
@@ -3687,6 +3707,8 @@ def main():
 
     def _update_failed(exc):
         state["update_busy"] = False
+        if state.get("update"):
+            state["update_failed_version"] = state["update"]["version"]
         show_loading("Não consegui atualizar",
                      f"{exc}. Tente de novo em Opções > Verificar atualizações.")
         root.after(2600, hide_loading)
@@ -4243,15 +4265,19 @@ def main():
                                 currencies={"divine": 1, "exalted": 36, "chaos": 110, "regal": 8},
                                 loot_divine=0.8, cost_divine=0.2),
             ]
-            for _key, _qty, _val in (("divine", "1", "1"), ("exalted", "18", "0.04"),
-                                     ("chaos", "65", "0.01"), ("vaal", "2", "0.05")):
-                farm_currency_vars[_key][0].set(_qty)
+            for _txt in (
+                    "Item Class: Stackable Currency\nRarity: Currency\n"
+                    "Divine Orb\n--------\nStack Size: 2/10\n",
+                    "Item Class: Stackable Currency\nRarity: Currency\n"
+                    "Exalted Orb\n--------\nStack Size: 18/20\n",
+                    "Item Class: Stackable Currency\nRarity: Currency\n"
+                    "Chaos Orb\n--------\nStack Size: 65/20\n",
+                    "Classe do Item: Moeda Empilhavel\nRaridade: Moeda\n"
+                    "Orbe do Caos Perfeito\n--------\n"
+                    "Tamanho da pilha: 3/20\n"):
+                register_currency(_txt)
+            for _key, _val in (("exalted", "0.04"), ("chaos", "0.01")):
                 farm_currency_vars[_key][1].set(_val)
-            register_currency("Item Class: Stackable Currency\nRarity: Currency\n"
-                              "Divine Orb\n--------\nStack Size: 1/10\n")
-            register_currency("Classe do Item: Moeda Empilhavel\nRaridade: Moeda\n"
-                              "Orbe do Caos Perfeito\n--------\n"
-                              "Tamanho da pilha: 3/20\n")
             if os.environ.get("MESTRE_DEMO_FARM_SEARCH"):
                 currency_search_var.set(os.environ["MESTRE_DEMO_FARM_SEARCH"])
             divine_chaos_var.set("100"); divine_exalted_var.set("25")

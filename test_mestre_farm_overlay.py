@@ -831,3 +831,17 @@ _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert 'if state["tab"] == "💰 Farm":' in _src
 assert "Contagem de moedas limpa" in _src
 print("LIMPAR MOEDAS FARM OK")
+
+# Atualizacao automatica ao detectar versao nova, sem apertar botao
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "Atualizando automaticamente" in _src
+assert "update_failed_version" in _src
+assert "Clique em ⬆ Atualizar para baixar" not in _src
+print("ATUALIZACAO AUTOMATICA OK")
+
+# Sem lista fixa de moedas: so aparecem as copiadas (nome + quantidade)
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "for key, label in CURRENCY_TYPES:\n        add_currency_row" not in _src
+assert "Nenhuma moeda ainda. Copie moedas com Ctrl+C" in _src
+assert "só aparecem as moedas" in _src and "clear_currency_rows" in _src
+print("SEM LISTA FIXA MOEDAS OK")
