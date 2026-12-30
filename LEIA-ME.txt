@@ -21,6 +21,8 @@ COMO USAR
   ordenada da melhor para a pior, com nota e cor.
 - Cores da nota: vermelho abaixo de 50, amarelo de 50 a 59, intermediaria
   de 60 a 69 e verde de 70 para cima.
+- Aba Combinacao (embaixo): botao "Gerar melhor combinacao" monta a melhor
+  pedra + tablets entre as copiadas para o objetivo escolhido.
 - Ctrl+C nas tablets: ele ordena as melhores e indica em qual pedra cada uma vai.
 - Mouse sobre a pedra: parametros. Clique: motivos e cuidados.
 - Pedra/tablet repetida e ignorada com aviso de duplicada.

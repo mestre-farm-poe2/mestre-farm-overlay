@@ -760,6 +760,41 @@ def analyze_combo(items, objective):
             "stone": stone, "tablets": tablets}
 
 
+def best_combination(ranked_stones, ranked_tablets, objective):
+    """Melhor combinacao pedra + tablets entre as copiadas.
+
+    Para cada pedra testa os conjuntos de tablets que cabem nos slots
+    dela e fica com o de maior nota de combinacao; devolve a melhor
+    geral (com as alternativas seguintes) ou None sem pedra copiada.
+    """
+    import itertools
+    stones = list(ranked_stones or [])
+    tablets = list(ranked_tablets or [])
+    if not stones:
+        return None
+    options = []
+    for stone in stones:
+        slots = max(0, int(stone.get("slots", 1) or 0))
+        take = min(slots, len(tablets))
+        subsets = itertools.combinations(tablets, take) if take else [()]
+        best = None
+        for subset in subsets:
+            combo = analyze_combo([stone] + list(subset), objective)
+            if combo and (best is None or combo["score"] > best["score"]):
+                best = combo
+        if best:
+            best["color_name"], best["color"] = score_color(
+                best["score"], best["verdict"])
+            options.append(best)
+    if not options:
+        return None
+    options.sort(key=lambda c: (-c["score"], -c["stone"].get("score", 0)))
+    result = dict(options[0])
+    result["alternatives"] = options[1:3]
+    result["objective"] = objective
+    return result
+
+
 META_TIPS = {
     OBJECTIVES[0]: [
         "Meta atual: pedra 15 com raridade/efetividade e tablets com efetividade, monstros raros e raridade.",
@@ -1777,10 +1812,13 @@ def main():
     tabbar = tk.Frame(panel, bg=TAB_BG, highlightbackground=BORDER, highlightthickness=1)
     tabbar.pack(side="bottom", fill="x", padx=10, pady=(0, 8))
     tab_btns = {}
-    for name in ("🎯 Uma por uma", "◆ Pedras", "▦ Tablets", "🔍 Detalhe", "⚙ Opções"):
-        b = tk.Button(tabbar, text=name, relief="flat", cursor="hand2",
+    for name, label in (("🎯 Uma por uma", "🎯 Uma"), ("◆ Pedras", "◆ Pedras"),
+                        ("▦ Tablets", "▦ Tablets"),
+                        ("🧩 Combinação", "🧩 Combinação"),
+                        ("🔍 Detalhe", "🔍 Detalhe"), ("⚙ Opções", "⚙ Opções")):
+        b = tk.Button(tabbar, text=label, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground=ACCENT_LIGHT,
-                      font=(FONT, 9, "bold"), padx=4, pady=4)
+                      font=(FONT, 8, "bold"), padx=2, pady=4)
         b.pack(side="left", expand=True, fill="x", padx=2, pady=2)
         tab_btns[name] = b
 
@@ -1895,6 +1933,25 @@ def main():
                            justify="left", wraplength=410, font=(FONT, 10),
                            text="Copie a próxima pedra ou tablet com Ctrl+C.")
     single_next.pack(fill="x", pady=(8, 0))
+
+    # Aba Combinação: gera a melhor pedra + tablets entre as copiadas.
+    combo_frame = tk.Frame(content, bg=PANEL, highlightbackground=BORDER,
+                           highlightthickness=1, padx=12, pady=12)
+    tk.Label(combo_frame,
+             text="1) Copie a pedra desejada com Ctrl+C.\n"
+                  "2) Escolha o objetivo nos chips acima.\n"
+                  "3) Copie as tablets e gere as melhores para essa pedra.",
+             bg=PANEL, fg=MUTED, anchor="w", justify="left",
+             wraplength=410, font=(FONT, 10)).pack(fill="x", pady=(0, 8))
+    combo_btn = tk.Button(combo_frame, text="🧩 Gerar melhor combinação",
+                          bg=GOLD, fg="#14100a", relief="flat", cursor="hand2",
+                          activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                          font=(FONT, 12, "bold"), padx=12, pady=8)
+    combo_btn.pack(fill="x")
+    combo_result = tk.Label(combo_frame, text="", bg=PANEL, fg=CREAM,
+                            anchor="w", justify="left", wraplength=410,
+                            font=(FONT, 11))
+    combo_result.pack(fill="x", pady=(10, 0))
 
     def make_rows(parent):
         made = []
@@ -2512,6 +2569,59 @@ def main():
 
     update_btn.configure(command=apply_update)
 
+    def generate_combination():
+        refresh()
+        desired = None
+        last = state.get("last_single") or {}
+        if last.get("kind") == "waystone":
+            idx = capture.index_of(last.get("raw", ""))
+            if idx >= 0:
+                desired = ranked_item(idx)
+        if desired is None and state["selected"] is not None \
+                and state["selected"] < capture.count:
+            desired = ranked_item(state["selected"])
+        stones = [desired] if desired else state["ranked"]
+        combo = best_combination(stones, state["ranked_tablets"],
+                                 state["objective"])
+        if not combo:
+            combo_result.configure(
+                text="Adicione a pedra desejada: copie ela com Ctrl+C, "
+                     "escolha o objetivo nos chips acima e copie as "
+                     "tablets. Aí eu mostro as melhores tablets para "
+                     "essa pedra.", fg=MUTED)
+            combo_frame.configure(highlightbackground=BORDER)
+            return None
+        stone = combo["stone"]
+        lines = [f"★ MELHOR COMBINAÇÃO — {combo['score']}/100 · "
+                 f"{pt(combo['verdict'])}",
+                 f"Para: {state['objective']}", "",
+                 f"◆ Pedra desejada: {stone['title']} — nota {stone['score']}/100 "
+                 f"(abre {stone.get('slots', 1)} tablet(s))"]
+        if combo["tablets"]:
+            lines.append("▦ Melhores tablets para essa pedra:")
+            for tablet in combo["tablets"]:
+                lines.append(f"   • {tablet['title']} — nota "
+                             f"{tablet['score']}/100")
+        else:
+            lines.append("▦ Tablets: nenhuma copiada ainda — copie com "
+                         "Ctrl+C para completar a combinação.")
+        notes = [pt(n) for n in combo.get("notes", [])]
+        if notes:
+            lines += ["", "Obs.: " + "; ".join(notes) + "."]
+        if combo.get("alternatives"):
+            lines += ["", "Alternativas:"]
+            for alt in combo["alternatives"]:
+                names = ", ".join(parse_item_name(t.get("raw", ""))
+                                  for t in alt["tablets"]) or "sem tablet"
+                lines.append(f"   • {parse_item_name(alt['stone'].get('raw', ''))} "
+                             f"+ {names} = {alt['score']}/100")
+        combo_result.configure(text="\n".join(lines), fg=CREAM)
+        combo_frame.configure(highlightbackground=combo["color"],
+                              highlightthickness=2)
+        return combo
+
+    combo_btn.configure(command=generate_combination)
+
     def draw_single():
         last = state.get("last_single")
         if not last:
@@ -2576,7 +2686,7 @@ def main():
         for n, b in tab_btns.items():
             b.configure(bg=TAB_ACTIVE if n == name else TAB_BG,
                         fg="#14100a" if n == name else CREAM)
-        for frame in (stones_frame, tablets_frame, options_frame, attr_box, single_frame):
+        for frame in (stones_frame, tablets_frame, options_frame, attr_box, single_frame, combo_frame):
             frame.pack_forget()
         stones_head.pack_forget()
         tablets_head.pack_forget()
@@ -2595,6 +2705,12 @@ def main():
             msg.configure(text="Copie as tablets que você tem na sua bag")
             refresh("Cada Ctrl+C numa tablet entra ordenada e eu indico "
                     "em qual pedra ela combina melhor.")
+        elif name == "🧩 Combinação":
+            combo_frame.pack(fill="x", pady=(6, 0), before=clear_row)
+            generate_combination()
+            msg.configure(text="Melhores tablets para a pedra desejada")
+            refresh("Copie a pedra desejada, escolha o objetivo e eu "
+                    "mostro as melhores tablets para ela.")
         elif name == "⚙ Opções":
             options_frame.pack(fill="x", before=clear_row)
             msg.configure(text="Opções do Mestre Farm")
@@ -2854,6 +2970,8 @@ def main():
         if state["tab"] == "◆ Pedras" and state["ranked"]:
             show_attrs(state["ranked"][0]["capture_index"])
         root.geometry("+40+40")
+        if os.environ.get("MESTRE_DEMO_COMBO"):
+            show_tab("🧩 Combinação")
         if os.environ.get("MESTRE_DEMO_POPUP"):
             toggle_panel(False)
             root.update_idletasks()

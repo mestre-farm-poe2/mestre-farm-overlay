@@ -31,9 +31,12 @@ primeiro conforme o seu objetivo de farm.
    ordenada da melhor para a pior.
    Cores da nota: **vermelho** abaixo de 50, **amarelo** de 50 a 59,
    **intermediária** de 60 a 69 e **verde** de 70 para cima.
-6. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
+6. Na aba **🧩 Combinação** (embaixo), o botão **Gerar melhor
+   combinação** monta a melhor pedra + tablets entre as copiadas para o
+   objetivo escolhido.
+7. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
    melhores e indica **em qual pedra cada tablet combina**.
-7. Passe o mouse numa pedra para ver os parâmetros; clique para motivos
+8. Passe o mouse numa pedra para ver os parâmetros; clique para motivos
    e cuidados. **Limpar / recomeçar** zera para a próxima leva.
 
 ## Atualizações

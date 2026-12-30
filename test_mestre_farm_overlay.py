@@ -558,3 +558,25 @@ assert "show_popup(raw, \"tablet\")" in _src
 assert "root.after(duration, hide_popup)" in _src
 print("POP-UP NOTA CTRL+C OK", _pop["condition"], _pop["score"], "|",
       _pop_ruim["condition"], _pop_ruim["score"])
+
+# --- v1.19: aba Gerar melhor combinacao pedra + tablets ---
+from mestre_farm_overlay import best_combination, rank_stones as _rs
+assert best_combination([], [], OBJECTIVES[0]) is None
+_stones = _rs([WAYSTONE_EN], OBJECTIVES[0])
+_tablets = _rank_tablets([TABLET_EN, TABLET_PT_RAFAEL], OBJECTIVES[0],
+                         ranked_stones=_stones)
+_combo = best_combination(_stones, _tablets, OBJECTIVES[0])
+assert _combo and _combo["stone"]["title"] == _stones[0]["title"]
+assert 1 <= len(_combo["tablets"]) <= max(1, _stones[0].get("slots", 1))
+assert _combo["score"] > 0 and _combo["color_name"] in (
+    "verde", "intermediaria", "amarelo", "vermelho")
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert '"🧩 Combinação"' in _src and "Gerar melhor combinação" in _src
+print("MELHOR COMBINACAO OK", _combo["score"], _combo["stone"]["title"],
+      "+", [t["title"] for t in _combo["tablets"]])
+
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "Copie a pedra desejada com Ctrl+C" in _src
+assert "Melhores tablets para essa pedra" in _src
+assert "Pedra desejada:" in _src
+print("COMBINACAO PEDRA DESEJADA + OBJETIVO OK")
