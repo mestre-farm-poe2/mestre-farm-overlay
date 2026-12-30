@@ -1603,10 +1603,10 @@ def main():
                          bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
                          activebackground=BTN_ACTIVE, font=(FONT, 11, "bold"), padx=10, pady=3)
     hide_btn.pack(side="right", padx=2, pady=5)
-    update_btn = tk.Button(bar, text="↻", bg=BTN, fg=GOLD, relief="flat",
+    update_btn = tk.Button(bar, text="⬆ Atualizar", bg=BTN, fg=GOLD, relief="flat",
                            cursor="hand2", activebackground=BTN_ACTIVE,
-                           activeforeground="#ffffff", font=(FONT, 12, "bold"),
-                           padx=9, pady=2)
+                           activeforeground="#ffffff", font=(FONT, 9, "bold"),
+                           padx=7, pady=4)
     update_btn.pack(side="right", padx=2, pady=5)
     layout_lbl = tk.Label(bar, text=f"v{APP_VERSION}", bg=BAR, fg=MUTED,
                           font=(FONT, 10, "bold"), padx=6, pady=7)
@@ -2124,12 +2124,12 @@ def main():
     def _draw_update_btn():
         info = state.get("update")
         if state.get("update_busy"):
-            update_btn.configure(text="…", bg=BTN, fg=MUTED)
+            update_btn.configure(text="… Verificando", bg=BTN, fg=MUTED)
         elif info:
-            update_btn.configure(text=f"⬆ v{info['version']}", bg="#b7791f",
+            update_btn.configure(text=f"⬆ Atualizar v{info['version']}", bg="#b7791f",
                                  fg="#ffffff")
         else:
-            update_btn.configure(text="↻", bg=BTN, fg=GOLD)
+            update_btn.configure(text="⬆ Atualizar", bg=BTN, fg=GOLD)
         draw_icon()
 
     def _update_found(info, manual=False):
