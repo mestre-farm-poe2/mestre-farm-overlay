@@ -1,0 +1,67 @@
+# Mestre Farm Overlay — Path of Exile 2
+
+Overlay compacto para Windows que analisa suas **pedras-guia (Waystones)** e
+**tablets** de farming no Path of Exile 2 e diz, em português, quais rodar
+primeiro conforme o seu objetivo de farm.
+
+> **Segurança da conta:** o programa **não lê a memória do jogo, não modifica
+> o cliente e não automatiza o personagem**. Ele só lê a área de
+> transferência quando você copia um item com **Ctrl+C** no jogo (captura
+> pausável nas Opções) e consulta o GitHub para verificar atualizações.
+
+## Como usar
+
+1. Baixe o pacote completo na aba **Releases** e extraia a pasta inteira.
+2. Abra o **`MestreFarm.exe`** (não precisa instalar Python).
+   - Se o Windows mostrar o aviso do SmartScreen, clique em
+     **Mais informações → Executar mesmo assim** (o programa não é assinado).
+3. Clique no **ícone pequeno** sobre o jogo para abrir a telinha
+   (arraste para mover; clique direito → **Sair** para fechar).
+4. Escolha o **tipo de farm** nos chips: Moedas, Itens raros, Únicos,
+   Ritual, Fenda e outros no botão **+**.
+5. Passe o mouse em cada pedra da sua bag e aperte **Ctrl+C** — cada pedra
+   preenche uma das **10 bolinhas**, já ordenada da melhor para a pior
+   (verde → amarelo → vermelho), com nota e veredito.
+6. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
+   melhores e indica **em qual pedra cada tablet combina**.
+7. Passe o mouse numa bolinha para ver os parâmetros; clique para motivos
+   e cuidados. **Limpar / recomeçar** zera para a próxima leva.
+
+## Atualizações
+
+O programa verifica sozinho, ao abrir e a cada 6 horas, se saiu uma versão
+nova nas **Releases** deste repositório:
+
+- Botão **↻** no canto da telinha: verificar agora.
+- Quando houver versão nova, aparece um **selo ⬆ no ícone**, a telinha avisa
+  e o botão vira **⬆ vX.Y.Z** — um clique baixa o ZIP de atualização,
+  aplica (com backup da versão anterior) e reinicia o programa.
+
+Você também pode atualizar manualmente baixando o
+`mestre-farm-overlay-vX-Y-atualizacao.zip` da Release e copiando a pasta
+`app` por cima da pasta existente.
+
+## Objetivos de farm
+
+Moedas (Divine/Chaos/Exalted) · Tablets para vender · XP / subir nível ·
+Sustentar pedras-guia · Itens raros para vender · Únicos raros
+(Headhunter/Mageblood) · Altares do Ritual · Fenda (Breach) · Abismo ·
+Delírio. Trocar o objetivo reordena pedras e tablets na hora, sem recopiar.
+
+## Desenvolvimento
+
+- Código principal: `mestre_farm_overlay.py` (Python 3.12, só biblioteca
+  padrão, interface Tkinter).
+- Testes: `python3 test_mestre_farm_overlay.py`
+- O pacote Windows embute o runtime Python oficial + Tcl/Tk ao lado do
+  `MestreFarm.exe`; a pasta `build/` (runtime e instaladores) não vai para
+  o repositório.
+- Publicar uma versão: criar uma Release com a tag `vX.Y.Z` e anexar o
+  `mestre-farm-overlay-vX-Y-atualizacao.zip` (o botão de atualização procura
+  esse arquivo). Detalhes em `docs/PUBLICAR-VERSAO.md`.
+
+## Aviso
+
+Projeto de fã, sem afiliação com a Grinding Gear Games. Path of Exile é
+marca da Grinding Gear Games. Use por sua conta e risco; as notas são
+sugestões de farm, não garantia de lucro.
