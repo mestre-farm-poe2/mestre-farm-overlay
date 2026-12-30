@@ -972,7 +972,8 @@ print("PEDRA MAIS COMUM v1.33 OK")
 # --- v1.34 combinacoes validadas com referencias da comunidade ---
 assert common_tablet_combo("Ritual","Únicos raros")[0][1] == "Freedom of Faith"
 assert all("presságios" not in c[1] for c in common_tablet_combo("Ritual","Únicos raros"))
-assert [c[0] for c in common_tablet_combo("Fenda","Dádivas/Sangue da Colmeia")] == ["fenda"]*3
+assert common_tablet_combo("Fenda","Dádivas/Sangue da Colmeia")[0][1] == "Wraeclast Besieged"
+assert [c[0] for c in common_tablet_combo("Expedição","Verísio/Remanescente")] == ["irradiada"]*3
 assert [c[1] for c in common_tablet_combo("Abismo","Presságios")] == ["profundezas"]*3
 assert [c[0] for c in common_tablet_combo("Delírio","Fragmentos/Simulacro")] == ["delirio"]*3
 assert [c[0] for c in common_tablet_combo("Templo","Cristais/Infusores")] == ["templo"]*3
