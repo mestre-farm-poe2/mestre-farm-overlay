@@ -48,7 +48,10 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.22.0"
+APP_VERSION = "1.23.0"
+# Formula de pontuacao congelada: so muda com nova SCORING_VERSION
+# e atualizacao dos testes dourados (docs/PONTUACAO.md).
+SCORING_VERSION = "1.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -450,6 +453,7 @@ def analyze_waystone(raw, objective, profile, archetype="Genérico"):
         "score": score, "verdict": verdict_for(score, danger),
         "reasons": reasons[:6], "warnings": warnings[:6],
         "tier": tier, "mods": mod_count, "slots": slots, "revives": revives,
+        "scoring_version": SCORING_VERSION,
         "props": dict(item_rarity=item_rarity, pack=pack, monster_rarity=monster_rarity,
                       effectiveness=effectiveness, waystone_drop=waystone_drop),
         "raw": raw,
@@ -519,6 +523,7 @@ def analyze_tablet(raw, objective, profile):
         "score": score, "verdict": verdict,
         "reasons": reasons[:7], "warnings": warnings[:5],
         "tablet_key": key, "uses": uses, "raw": raw,
+        "scoring_version": SCORING_VERSION,
         "suggestions": tablet_suggestions(raw, objective),
     }
 

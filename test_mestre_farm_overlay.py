@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.22.0"
+assert APP_VERSION == "1.23.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -648,3 +648,44 @@ _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert "Idioma / Language:" in _src and '"Português"' in _src and '"English"' in _src
 assert 'settings["language"]' in _src
 print("PEDRA FRACA + IDIOMA PT/EN OK", _lines[0], "|", _lines_en[0])
+
+# --- v1.23: formula congelada (regressao de pontuacao) ---
+from mestre_farm_overlay import SCORING_VERSION
+assert SCORING_VERSION == "1.0"
+_GOLD_STONE = """Classe do Item: Pedras-Guia
+Raridade: Raro
+Blasted Course
+Pedra-Guia (Nível 15)
+Nível dos Monstros: 79
+Renascimentos Disponíveis: 0
+Raridade de Itens: +30%
+Tamanho de Grupos de Monstros: +14%
+Raridade de Monstros: +23%
+Efetividade dos Monstros: +16%
+Chance de obtenção de Pedra-Guia: +85%
+--------
+Nível do Item: 80
+--------
++23% de vida de monstro
+Monstros causam 15% do dano como dano de fogo adicional
+Monstros causam 15% do dano como dano de frio adicional
+Monstros têm a precisão aumentada em 33%
+Monsters have 31% chance to Poison on Hit
+Dano dos monstros ignora 13% das resistências elementais
+Corrompido"""
+_GOLD_TABLET = """Classe do Item: Tábuas
+Raridade: Raro
+Legendary Summons
+Ritual Tablet
+TÁBUA
+Adiciona Altares Ritualísticos a um Mapa
+Restam 10 utilizações
+--------
+Ganho de experiência no mapa aumentado em 18%
+Monstros têm a efetividade aumentada em 13%
+Favores adiados em Altares Ritualísticos no mapa reaparecem 25% mais rápido
+Favores recriados em Altares Ritualísticos no mapa têm o custo de tributo reduzido em 25%"""
+assert [analyze_item(_GOLD_STONE, o)["score"] for o in OBJECTIVES] == [60,63,55,63,60,57,54,59,57,59]
+assert [analyze_item(_GOLD_TABLET, o)["score"] for o in OBJECTIVES] == [81,80,80,79,80,92,92,56,56,56]
+assert analyze_item(_GOLD_STONE, OBJECTIVES[0])["scoring_version"] == "1.0"
+print("FORMULA CONGELADA v1.0 OK")
