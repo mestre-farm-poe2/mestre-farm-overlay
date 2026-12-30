@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.23.0"
+APP_VERSION = "1.24.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -101,8 +101,9 @@ def objective_text(objective, language="pt"):
     return objective
 
 _EN_EXACT = {
- "🎯 Uma": "🎯 One", "◆ Pedras": "◆ Stones", "🧩 Combinação": "🧩 Combination",
- "🔍 Detalhe": "🔍 Detail", "⚙ Opções": "⚙ Options", "⬆ Atualizar": "⬆ Update",
+ "🎯 Uma": "🎯 One", "◆ Pedras": "◆ Stones", "🧩 Combinação": "🧩 Combination", "🧩 Combo": "🧩 Combo",
+ "🔍 Detalhe": "🔍 Detail", "🏆 Melhores": "🏆 Best",
+ "Melhores combinações de farm": "Best farm combinations", "⚙ Opções": "⚙ Options", "⬆ Atualizar": "⬆ Update",
  "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "MODO": "MODE",
  "🎯 Uma por uma": "🎯 One by one", "● 10 pedras": "● 10 stones",
  "Copie as pedras que você tem na sua bag": "Copy the waystones in your bag",
@@ -1064,6 +1065,102 @@ META_TABLETS = {
 def meta_tablet_suggestions(objective):
     """Tablets meta mais usadas pela comunidade para o objetivo."""
     return list(META_TABLETS.get(objective, META_TABLETS[OBJECTIVES[0]]))
+
+
+# Telinha de referencia: combinacao meta pronta para cada objetivo.
+# Nao depende das pedras/tablets copiadas; serve para a pessoa ver o alvo
+# (pedra ideal + 3 tablets + por que) antes de montar o farm.
+BEST_FARM_COMBOS = {
+    OBJECTIVES[0]: dict(
+        stone="Pedra 15, 6 mods: raridade de itens, raridade dos monstros, tamanho de grupo e efetividade altas",
+        tablets=["Irradiada: monstros raros + efetividade/raridade",
+                 "Fenda: monstros raros + tamanho de grupo",
+                 "Abismo ou Ritual: monstros raros/raridade (Ritual se quiser favores junto)"],
+        why="Densidade + monstros raros + raridade e o que faz Divine/Chaos/Exalted cair; modificador aleatorio adicional e o topo."),
+    OBJECTIVES[1]: dict(
+        stone="Pedra 15, 6 mods: chance de pedra-guia 100%+ e efetividade 29%+",
+        tablets=["Irradiada: quantidade de pedras-guia + efetividade",
+                 "Irradiada: quantidade de pedras-guia + efetividade",
+                 "Irradiada: quantidade de pedras-guia + efetividade"],
+        why="3 Irradiadas em mapa de Montanha/Oceano e a meta para dropar tablet para vender."),
+    OBJECTIVES[2]: dict(
+        stone="Pedra do tier mais alto que voce termina sem morrer, tamanho de grupo alto",
+        tablets=["Tablet com experiencia (12-18%) + tamanho de grupo",
+                 "Fenda: densidade/tamanho de grupo",
+                 "Delirio: densidade (nevoa lenta)"],
+        why="XP vem de densidade e de nao morrer; raridade importa menos aqui."),
+    OBJECTIVES[3]: dict(
+        stone="Pedra 15 com chance de pedra-guia 90%+ (numero principal)",
+        tablets=["Irradiada: quantidade de pedras-guia (Cartographer)",
+                 "Irradiada: quantidade de pedras-guia",
+                 "Tablet barata com efetividade (nao gastar tablet cara so para sustentar)"],
+        why="Chance de pedra na pedra + quantidade nas tablets mantem o estoque de pedras 15."),
+    OBJECTIVES[4]: dict(
+        stone="Pedra 15/16: raridade de itens alta, raridade dos monstros e monstros raros",
+        tablets=["Irradiada: raridade + monstros raros",
+                 "Fenda: monstros raros + raridade",
+                 "Abismo: monstros raros + raridade"],
+        why="Raridade empilhada (pedra + tablets + equipamento) e o que gera item raro vendavel; velocidade conta."),
+    OBJECTIVES[5]: dict(
+        stone="Pedra 15: tamanho de grupo e monstros raros para encher o circulo do altar",
+        tablets=["Ritual: Freedom of Faith (unica; guardar para mapa buffado)",
+                 "Ritual: rerrolagens adicionais + chance de omens",
+                 "Ritual: tributo + favores adiados + custo de tributo reduzido"],
+        why="Unico raro mirado sai do Ritual (Tainted/altares): rerrolar mais, omens e tributo para adiar Headhunter/Mageblood."),
+    OBJECTIVES[6]: dict(
+        stone="Pedra 15: tamanho de grupo e monstros raros",
+        tablets=["Ritual: tributo dos monstros sacrificados",
+                 "Ritual: rerrolagens adicionais + omens",
+                 "Ritual: favores adiados + custo de tributo reduzido"],
+        why="Mais tributo e mais rerrolagens = mais chance de favor caro/omen; termine os altares antes de gastar."),
+    OBJECTIVES[7]: dict(
+        stone="Pedra 15 em mapa aberto: tamanho de grupo e raridade altos",
+        tablets=["Fenda: quantidade de Wombgifts + Hiveblood",
+                 "Fenda: monstros raros ao estabilizar + tamanho de grupo",
+                 "Irradiada: monstros raros/efetividade"],
+        why="Fenda cresce com densidade; Wombgifts/Hiveblood sao o lucro direto da mecanica."),
+    OBJECTIVES[8]: dict(
+        stone="Pedra 15: raridade, tamanho de grupo e monstros raros",
+        tablets=["Abismo: chance de Profundezas Abissais + abismos adicionais",
+                 "Abismo: monstros raros dos abismos",
+                 "Irradiada: monstros raros/efetividade"],
+        why="Profundezas e monstros raros do Abismo concentram o loot; cuidado com dano de caos."),
+    OBJECTIVES[9]: dict(
+        stone="Pedra 15: tamanho de grupo alto e clear rapido",
+        tablets=["Delirio: pilhas de fragmentos maiores + nevoa lenta",
+                 "Delirio: fragmentos + tamanho de grupo",
+                 "Irradiada: monstros raros/efetividade"],
+        why="Fragmentos do Simulacro pagam o farm; nao pare no meio da nevoa."),
+}
+
+
+def best_farm_combos_lines(objective=None, language="pt"):
+    """Linhas da telinha Melhores combinacoes (todos os objetivos).
+
+    O objetivo atual vem primeiro, marcado; os demais seguem na ordem
+    dos chips. Texto de referencia meta, sem depender de copia.
+    """
+    order = list(OBJECTIVES)
+    if objective in OBJECTIVES:
+        order.remove(objective)
+        order.insert(0, objective)
+    lines = ["🏆 MELHORES COMBINAÇÕES DE FARM",
+             "Meta da comunidade por objetivo: pedra ideal + 3 tablets.",
+             "O objetivo escolhido nos chips vem primeiro.", ""]
+    for obj in order:
+        combo = BEST_FARM_COMBOS[obj]
+        mark = "★ " if obj == objective else ""
+        lines.append(f"{mark}{objective_text(obj, language)}")
+        lines.append(f"   ◆ Pedra: {combo['stone']}")
+        for i, tablet in enumerate(combo["tablets"], 1):
+            lines.append(f"   {i}. {tablet}")
+        lines.append(f"   Por que: {combo['why']}")
+        lines.append("")
+    if language == "en":
+        lines[0] = "🏆 BEST FARM COMBINATIONS"
+        lines[1] = "Community meta per objective: ideal waystone + 3 tablets."
+        lines[2] = "The objective chosen in the chips comes first."
+    return lines
 
 
 META_TIPS = {
@@ -2092,7 +2189,8 @@ def main():
     tab_btns = {}
     for name, label in (("🎯 Uma por uma", "🎯 Uma"), ("◆ Pedras", "◆ Pedras"),
                         ("▦ Tablets", "▦ Tablets"),
-                        ("🧩 Combinação", "🧩 Combinação"),
+                        ("🧩 Combinação", "🧩 Combo"),
+                        ("🏆 Melhores", "🏆 Melhores"),
                         ("🔍 Detalhe", "🔍 Detalhe"), ("⚙ Opções", "⚙ Opções")):
         b = tk.Button(tabbar, text=label, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground=ACCENT_LIGHT,
@@ -2232,6 +2330,27 @@ def main():
                             anchor="nw", justify="left", wraplength=410,
                             font=(FONT, 10))
     combo_result.pack(fill="x", pady=(10, 0))
+
+    # Aba Melhores: telinha de referencia com a combinacao meta de cada
+    # objetivo (pedra ideal + 3 tablets), rolavel.
+    best_frame = tk.Frame(content, bg=PANEL, highlightbackground=BORDER,
+                          highlightthickness=1, padx=8, pady=8)
+    best_scroll = tk.Scrollbar(best_frame, orient="vertical")
+    best_text = tk.Text(best_frame, bg=PANEL, fg=CREAM, relief="flat",
+                        wrap="word", font=(FONT, 10), height=17,
+                        yscrollcommand=best_scroll.set, padx=6, pady=4)
+    best_scroll.configure(command=best_text.yview)
+    best_scroll.pack(side="right", fill="y")
+    best_text.pack(side="left", fill="both", expand=True)
+    best_text.configure(state="disabled")
+
+    def draw_best_combos():
+        lines = best_farm_combos_lines(state["objective"], state["language"])
+        best_text.configure(state="normal")
+        best_text.delete("1.0", "end")
+        best_text.insert("1.0", "\n".join(lines))
+        best_text.configure(state="disabled")
+        best_text.yview_moveto(0)
 
     def make_rows(parent):
         made = []
@@ -2966,7 +3085,7 @@ def main():
         for n, b in tab_btns.items():
             b.configure(bg=TAB_ACTIVE if n == name else TAB_BG,
                         fg="#14100a" if n == name else CREAM)
-        for frame in (stones_frame, tablets_frame, options_frame, attr_box, single_frame, combo_frame):
+        for frame in (stones_frame, tablets_frame, options_frame, attr_box, single_frame, combo_frame, best_frame):
             frame.pack_forget()
         stones_head.pack_forget()
         tablets_head.pack_forget()
@@ -2991,6 +3110,11 @@ def main():
             msg.configure(text=T("Melhores tablets para a pedra desejada"))
             refresh("Copie a pedra desejada, escolha o objetivo e eu "
                     "mostro as melhores tablets para ela.")
+        elif name == "🏆 Melhores":
+            best_frame.pack(fill="both", expand=True, pady=(6, 0), before=clear_row)
+            draw_best_combos()
+            msg.configure(text=T("Melhores combinações de farm"))
+            refresh("Combinacao meta de cada objetivo: pedra ideal + 3 tablets. O objetivo dos chips vem primeiro.")
         elif name == "⚙ Opções":
             options_frame.pack(fill="x", before=clear_row)
             msg.configure(text=T("Opções do Mestre Farm"))
@@ -3027,6 +3151,8 @@ def main():
         save_settings(settings)
         hide_tip()
         draw_single()
+        if state["tab"] == "🏆 Melhores":
+            draw_best_combos()
         refresh(f"Objetivo: {state['objective']}. Pedras e tablets reordenadas — melhor em cima.")
         if state["tab"] == "▦ Tablets" and state["selected_tablet"] is not None \
                 and state["selected_tablet"] < capture_tablets.count:
@@ -3191,7 +3317,7 @@ def main():
     def apply_language():
         lang = state["language"]
         for name, b in tab_btns.items():
-            label = {"🎯 Uma por uma": "🎯 Uma"}.get(name, name)
+            label = {"🎯 Uma por uma": "🎯 Uma", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙"}.get(name, name)
             b.configure(text=T(label))
         chips = OBJECTIVE_CHIPS_EN if lang == "en" else OBJECTIVE_CHIPS
         for label, objective in chips:
@@ -3319,6 +3445,8 @@ def main():
         root.geometry("+40+40")
         if os.environ.get("MESTRE_DEMO_COMBO"):
             show_tab("🧩 Combinação")
+        if os.environ.get("MESTRE_DEMO_BEST"):
+            show_tab("🏆 Melhores")
         if os.environ.get("MESTRE_DEMO_POPUP"):
             toggle_panel(False)
             root.update_idletasks()

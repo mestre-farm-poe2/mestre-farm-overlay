@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.23.0"
+assert APP_VERSION == "1.24.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -689,3 +689,20 @@ assert [analyze_item(_GOLD_STONE, o)["score"] for o in OBJECTIVES] == [60,63,55,
 assert [analyze_item(_GOLD_TABLET, o)["score"] for o in OBJECTIVES] == [81,80,80,79,80,92,92,56,56,56]
 assert analyze_item(_GOLD_STONE, OBJECTIVES[0])["scoring_version"] == "1.0"
 print("FORMULA CONGELADA v1.0 OK")
+
+# --- v1.24: telinha melhores combinacoes por objetivo ---
+from mestre_farm_overlay import BEST_FARM_COMBOS, best_farm_combos_lines
+assert set(BEST_FARM_COMBOS) == set(OBJECTIVES)
+for _obj, _combo in BEST_FARM_COMBOS.items():
+    assert _combo["stone"] and len(_combo["tablets"]) == 3 and _combo["why"]
+_lines = best_farm_combos_lines(OBJECTIVES[5])
+assert _lines[0].startswith("🏆 MELHORES")
+assert _lines[4].startswith("★ ") and "Únicos" in _lines[4], _lines[:6]
+assert any("Freedom of Faith" in l for l in _lines)
+assert any("Wombgifts" in l for l in _lines)
+assert any("Irradiada" in l for l in best_farm_combos_lines(OBJECTIVES[0]))
+_lines_en = best_farm_combos_lines(OBJECTIVES[0], "en")
+assert _lines_en[0].startswith("🏆 BEST")
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert '"🏆 Melhores"' in _src and "draw_best_combos" in _src
+print("MELHORES COMBINACOES OK")

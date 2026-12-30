@@ -33,7 +33,10 @@ primeiro conforme o seu objetivo de farm.
    ordenada da melhor para a pior.
    Cores da nota: **vermelho** abaixo de 50, **amarelo** de 50 a 59,
    **intermediária** de 60 a 69 e **verde** de 70 para cima.
-6. Na aba **🧩 Combinação** (embaixo), o botão **Gerar melhor
+6. Na aba **🏆 Melhores** (embaixo) fica a telinha com as **melhores
+   combinações de farm por objetivo** (pedra ideal + 3 tablets meta:
+   Moedas, Ritual/únicos, Fenda, Abismo, Delírio, XP etc.), com o
+   objetivo dos chips primeiro. Na aba **🧩 Combinação** (embaixo), o botão **Gerar melhor
    combinação** monta a melhor pedra + tablets entre as copiadas para o
    objetivo escolhido, com as **tablets meta mais usadas pela
    comunidade** para esse objetivo. Se a pedra estiver abaixo de
