@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.26 - Path of Exile 2
+MESTRE FARM OVERLAY v1.27 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -27,8 +27,9 @@ COMO USAR
   as moedas principais primeiro (Divine, Exalted e Chaos maior/perfeito).
   Ctrl+C numa moeda soma a pilha na calculadora (todo item-moeda conta:
   essencia, omen, runa, osso do Abismo); recopiar a mesma pilha soma de
-  novo. Campo de pesquisa acha uma moeda especifica. Marque uma ou varias
-  para acompanhar, cronometro do mapa ou minutos, loot vendido e custo,
+  novo. Campo de pesquisa acha uma moeda especifica. Sem caixinha para
+  marcar: ele identifica a moeda e vai somando. Cronometro do mapa ou
+  minutos, loot vendido e custo,
   Registrar mapa. Em Medias: lucro por hora/mapa, medias por periodo e
   conversao das moedas para total equivalente em Divine, Chaos e Exalted
   (valor de cada moeda em Divine e cotacao editaveis).

@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.26.0"
+assert APP_VERSION == "1.27.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -710,10 +710,8 @@ print("MELHORES COMBINACOES OK")
 
 # --- v1.25: calculadora de farm no mapa / Moedas lucro / conversao ---
 from mestre_farm_overlay import (CURRENCY_TYPES, CURRENCY_KEYS,
-    DEFAULT_TRACKED_CURRENCIES, make_farm_entry, format_duration,
-    parse_farm_number)
+    make_farm_entry, format_duration, parse_farm_number)
 assert len(CURRENCY_TYPES) >= 35
-assert DEFAULT_TRACKED_CURRENCIES == ["divine", "exalted", "chaos"]
 for _key in ("divine", "exalted", "chaos", "mirror", "vaal", "regal",
              "annulment", "fracturing", "gold"):
     assert _key in CURRENCY_KEYS
@@ -749,7 +747,7 @@ _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert '"💰 Farm"' in _src and "Moedas lucro" in _src
 assert "Ctrl+C numa moeda soma a pilha" in _src
 assert "Registrar mapa" in _src and "Iniciar mapa" in _src
-assert "farm_currencies" in _src and "currency_values_divine" in _src
+assert "currency_values_divine" in _src
 print("CALCULADORA FARM v1.25 OK")
 
 
@@ -795,3 +793,14 @@ assert "register_currency" in _src and "is_currency_text(raw)" in _src
 assert "currency_search_var" in _src and "filter_currency_rows" in _src
 assert "pesquisar moeda" in _src and "MOEDA SOMADA" in _src
 print("MOEDAS CTRL+C v1.26 OK")
+
+
+# --- v1.27: sem caixinhas de moeda, Ctrl+C soma automatico ---
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "tracked_var" not in _src and "DEFAULT_TRACKED_CURRENCIES" not in _src
+assert "moeda · Ctrl+C soma automático" in _src
+assert "sem caixinha para marcar" in _src
+# unica caixinha restante e a de pausar captura nas Opcoes
+assert _src.count("tk.Checkbutton") == 1
+assert "Pausar captura automática" in _src
+print("SEM CAIXINHAS MOEDA v1.27 OK")

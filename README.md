@@ -39,7 +39,8 @@ primeiro conforme o seu objetivo de farm.
    numa moeda soma a pilha** na calculadora — todo item-moeda conta
    (essência, omen, runa, osso do Abismo...); recopiar a mesma pilha soma
    de novo. Use o campo **🔎 pesquisar moeda** para achar uma específica,
-   marque **uma ou várias** para acompanhar e confira a quantidade,
+   sem caixinha para marcar: ele identifica a moeda e vai somando;
+   confira a quantidade,
    use o **cronômetro do mapa** (ou minutos manuais), informe loot vendido
    e custo em Divine e clique **Registrar mapa**. Em **📊 Médias** ela
    mostra lucro por hora/mapa, médias por período (tudo, última hora, hoje,

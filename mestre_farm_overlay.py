@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.26 - Path of Exile 2
+Mestre Farm Overlay v1.27 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -46,8 +46,8 @@ OBJECTIVES = [
 ]
 PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
-# Moedas do PoE2 para a calculadora: a pessoa marca uma ou varias para
-# acompanhar; quantidade farmada de cada uma entra no registro do mapa.
+# Moedas do PoE2 para a calculadora: Ctrl+C identifica e soma automatico,
+# sem caixinha; quantidade farmada de cada uma entra no registro do mapa.
 CURRENCY_TYPES = [
     # Moedas principais primeiro: Divine, Exalted e Chaos (com niveis).
     ("divine", "Divine Orb"),
@@ -95,10 +95,9 @@ CURRENCY_TYPES = [
 ]
 CURRENCY_KEYS = [key for key, _label in CURRENCY_TYPES]
 CURRENCY_LABELS = dict(CURRENCY_TYPES)
-DEFAULT_TRACKED_CURRENCIES = ["divine", "exalted", "chaos"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.26.0"
+APP_VERSION = "1.27.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -1594,7 +1593,7 @@ def stats_texto(entries, period="Por hora (tudo)", now=None,
                      f"  •  {st['total_profit_divine_per_hour']:.2f}/hora"
                      f"  •  {st['total_profit_divine_per_map']:.2f}/mapa")
         lines.append("Cotação editável na aba Farm; moeda sem valor em Divine não entra na conversão.")
-        lines += ["", "Moedas farmadas (acompanhadas):"]
+        lines += ["", "Moedas farmadas:"]
         for key in tracked:
             c = st["currencies"][key]
             lines.append(f"  • {c['label']}: {c['total']:.0f} total  •  "
@@ -2692,7 +2691,8 @@ def main():
 
 
     # Aba Farm: calculadora de farm no mapa. Primeira tela: Moedas lucro,
-    # com todas as moedas, quantidade farmada e escolha de uma/varias.
+    # com todas as moedas e quantidade farmada; Ctrl+C soma automatico,
+    # sem caixinha para marcar.
     farm_frame = tk.Frame(content, bg=PANEL, highlightbackground=BORDER,
                           highlightthickness=1, padx=8, pady=8)
     farm_sub_row = tk.Frame(farm_frame, bg=PANEL)
@@ -2748,7 +2748,7 @@ def main():
     search_hint.pack(side="left", padx=(6, 2))
     moedas_head = tk.Frame(moedas_frame, bg=PANEL)
     moedas_head.pack(fill="x")
-    tk.Label(moedas_head, text="acompanhar · moeda", bg=PANEL, fg=GOLD,
+    tk.Label(moedas_head, text="moeda · Ctrl+C soma automático", bg=PANEL, fg=GOLD,
              anchor="w", font=(FONT, 8, "bold")).pack(side="left", expand=True, fill="x")
     tk.Label(moedas_head, text="qtd.", bg=PANEL, fg=GOLD, width=7,
              font=(FONT, 8, "bold")).pack(side="left")
@@ -2772,9 +2772,6 @@ def main():
     def _moedas_wheel(event):
         moedas_canvas.yview_scroll(int(-event.delta / 120) or (-1 if event.delta > 0 else 1), "units")
     moedas_canvas.bind("<MouseWheel>", _moedas_wheel)
-    tracked_saved = settings.get("farm_currencies")
-    if not isinstance(tracked_saved, list) or not tracked_saved:
-        tracked_saved = list(DEFAULT_TRACKED_CURRENCIES)
     currency_values_saved = settings.get("currency_values_divine") or {}
     farm_currency_vars = {}
     farm_currency_rows = {}
@@ -2791,25 +2788,20 @@ def main():
             return farm_currency_vars[key]
         row = tk.Frame(moedas_inner, bg=PANEL)
         row.pack(fill="x", pady=1)
-        tracked_var = tk.BooleanVar(value=key in tracked_saved)
         qty_var = tk.StringVar(value="")
         default_value = "1" if key == "divine" else str(currency_values_saved.get(key, "") or "")
         value_var = tk.StringVar(value=default_value)
-        check = tk.Checkbutton(row, text=label, variable=tracked_var,
-                               bg=PANEL, fg=CREAM, selectcolor=BTN,
-                               activebackground=PANEL,
-                               activeforeground=ACCENT_LIGHT,
-                               font=(FONT, 9), anchor="w",
-                               command=lambda: save_farm_currency_settings())
-        check.pack(side="left", expand=True, fill="x")
-        check.bind("<MouseWheel>", _moedas_wheel)
+        name_lbl = tk.Label(row, text=label, bg=PANEL, fg=CREAM,
+                            font=(FONT, 9), anchor="w")
+        name_lbl.pack(side="left", expand=True, fill="x")
+        name_lbl.bind("<MouseWheel>", _moedas_wheel)
         tk.Entry(row, textvariable=qty_var, width=7, bg=BTN, fg=CREAM,
                  insertbackground=CREAM, relief="flat", justify="center",
                  font=(FONT, 9, "bold")).pack(side="left", padx=2)
         tk.Entry(row, textvariable=value_var, width=9, bg=BTN, fg=CREAM,
                  insertbackground=CREAM, relief="flat", justify="center",
                  font=(FONT, 9)).pack(side="left", padx=2)
-        farm_currency_vars[key] = (tracked_var, qty_var, value_var)
+        farm_currency_vars[key] = (qty_var, value_var)
         farm_currency_rows[key] = row
         if key not in CURRENCY_LABELS:
             farm_currency_labels[key] = label
@@ -2907,16 +2899,15 @@ def main():
     farm_stats_text.configure(state="disabled")
 
     def farm_currency_values():
-        return {key: parse_farm_number(vars_[2].get())
+        return {key: parse_farm_number(vars_[1].get())
                 for key, vars_ in farm_currency_vars.items()
-                if parse_farm_number(vars_[2].get())}
+                if parse_farm_number(vars_[1].get())}
 
     def save_farm_currency_settings():
-        settings["farm_currencies"] = [key for key, vars_ in farm_currency_vars.items()
-                                       if vars_[0].get()]
+        settings.pop("farm_currencies", None)
         settings["currency_values_divine"] = {
-            key: vars_[2].get() for key, vars_ in farm_currency_vars.items()
-            if vars_[2].get().strip() and key != "divine"}
+            key: vars_[1].get() for key, vars_ in farm_currency_vars.items()
+            if vars_[1].get().strip() and key != "divine"}
         settings["farm_currency_labels"] = dict(farm_currency_labels)
         settings["divine_in_chaos"] = divine_chaos_var.get()
         settings["divine_in_exalted"] = divine_exalted_var.get()
@@ -2997,9 +2988,9 @@ def main():
         minutes = parse_farm_number(farm_minutes_var.get())
         if not minutes:
             minutes = timer_seconds() / 60.0
-        currencies = {key: vars_[1].get()
+        currencies = {key: vars_[0].get()
                       for key, vars_ in farm_currency_vars.items()
-                      if vars_[0].get() and parse_farm_number(vars_[1].get())}
+                      if parse_farm_number(vars_[0].get())}
         if not minutes and not currencies and not parse_farm_number(farm_loot_var.get()):
             refresh("Calculadora: inicie o cronômetro ou digite minutos e a quantidade das moedas.")
             return
@@ -3012,7 +3003,7 @@ def main():
         if not os.environ.get("MESTRE_DEMO"):
             save_log(state["farm_entries"])
         for vars_ in farm_currency_vars.values():
-            vars_[1].set("")
+            vars_[0].set("")
         farm_loot_var.set(""); farm_cost_var.set("")
         reset_timer()
         draw_farm_stats()
@@ -3803,7 +3794,7 @@ def main():
             show_farm_view(state["farm_view"])
             draw_timer()
             msg.configure(text=T("Calculadora de farm no mapa"))
-            refresh("Moedas lucro: marque uma ou várias moedas, digite a quantidade farmada e registre o mapa.")
+            refresh("Moedas lucro: Ctrl+C numa moeda soma automático; confira a quantidade farmada e registre o mapa.")
         elif name == "⚙ Opções":
             options_frame.pack(fill="x", before=clear_row)
             msg.configure(text=T("Opções do Mestre Farm"))
@@ -4027,8 +4018,7 @@ def main():
         if not parsed:
             return None
         key, label = parsed["key"], parsed["label"]
-        tracked_var, qty_var, _value_var = add_currency_row(key, label)
-        tracked_var.set(True)
+        qty_var, _value_var = add_currency_row(key, label)
         total = parse_farm_number(qty_var.get()) + parsed["quantity"]
         qty_var.set(f"{total:g}")
         save_farm_currency_settings()
@@ -4200,9 +4190,8 @@ def main():
             ]
             for _key, _qty, _val in (("divine", "1", "1"), ("exalted", "18", "0.04"),
                                      ("chaos", "65", "0.01"), ("vaal", "2", "0.05")):
-                farm_currency_vars[_key][0].set(True)
-                farm_currency_vars[_key][1].set(_qty)
-                farm_currency_vars[_key][2].set(_val)
+                farm_currency_vars[_key][0].set(_qty)
+                farm_currency_vars[_key][1].set(_val)
             register_currency("Item Class: Stackable Currency\nRarity: Currency\n"
                               "Divine Orb\n--------\nStack Size: 1/10\n")
             register_currency("Classe do Item: Moeda Empilhavel\nRaridade: Moeda\n"
