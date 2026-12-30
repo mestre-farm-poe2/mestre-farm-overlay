@@ -130,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.38.0"
+APP_VERSION = "1.39.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -218,12 +218,12 @@ MECHANICS_EN = {"Geral": "General", "Ritual": "Ritual", "Fenda": "Breach",
 GOALS_EN = {"Moedas": "Currency", "Itens raros": "Rare items",
             "Tábuas p/ vender": "Sell tablets", "XP": "XP",
             "Sustentar pedras": "Sustain stones", "Únicos raros": "Rare uniques",
-            "Presságios/Tributo": "Omens/Tribute", "Presságios": "Presságios",
+            "Presságios/Tributo": "Omens/Tribute", "Presságios": "Omens",
             "Ossos/Profundezas": "Bones/Depths",
             "Fragmentos/Simulacro": "Fragments/Simulacrum",
             "Verísio/Remanescente": "Verisium/Remnant", "Diários/Runas": "Logbooks/Runes",
             "Cristais/Infusores": "Crystals/Infusers", "Saque do chefe": "Boss loot",
-            "Dádivas/Sangue da Colmeia": "Dádivas/Sangue da Colmeia"}
+            "Dádivas/Sangue da Colmeia": "Wombgifts/Hiveblood"}
 
 
 # Combinacao de tabuas mais comum por mecanica/objetivo (foto aprovada,
@@ -246,8 +246,8 @@ TABLET_NAMES = {"ritual": ("Ritual", "Ritual"), "irradiada": ("Irradiada", "Irra
  "fenda": ("Fenda", "Breach"), "abismo": ("Abismo", "Abyss"),
  "delirio": ("Delírio", "Delirium"), "expedicao": ("Expedição", "Expedition"),
  "templo": ("Templo", "Temple"), "supervisor": ("Supervisor", "Overseer"),
- "freedom_of_faith": ("Freedom of Faith", "Freedom of Faith"),
- "wraeclast_besieged": ("Wraeclast Besieged", "Wraeclast Besieged")}
+ "freedom_of_faith": ("Liberdade da Fé", "Freedom of Faith"),
+ "wraeclast_besieged": ("Wraeclast Sitiada", "Wraeclast Besieged")}
 # (tipo, detalhe PT, detalhe EN) x3
 COMMON_TABLET_COMBOS = {
  ("Geral", "Moedas"): [("irradiada","mod. adicional","extra mod"),("irradiada","monstros raros","rare monsters"),("irradiada","efetividade/raridade","effectiveness/rarity")],
@@ -442,9 +442,20 @@ _EN_PARTS = [
  ("efetividade dos monstros", "monster effectiveness"),
  ("chance de pedra-guia", "waystone drop chance"), ("mire", "aim for"),
  ("só", "only"), ("abre", "opens"),
+ ("Troque ou rerrole a pedra antes de gastar tábua boa nela: tábua forte não salva pedra fraca.", "Replace or reroll the waystone before spending a good tablet on it: a strong tablet cannot save a weak waystone."),
+ ("Tábuas", "Tablets"), ("Tábua", "Tablet"), ("tábuas", "tablets"), ("tábua", "tablet"),
+ ("Liberdade da Fé", "Freedom of Faith"), ("Wraeclast Sitiada", "Wraeclast Besieged"),
+ ("Céu Limpo", "Clear Skies"), ("Grande Expedição", "Grand Expedition"),
+ ("Chama Expurgadora", "Scouring Flame"), ("Suspiro + Fogo + Proteção", "Gasp + Fire + Ward"),
+ ("Dádivas", "Wombgifts"), ("Sangue da Colmeia", "Hiveblood"),
+ ("Remanescente de Verísio", "Verisium Remnant"), ("Remanescente", "Remnant"),
+ ("Verísio", "Verisium"), ("Supervisor", "Overseer"), ("presságios", "omens"),
+ ("Expedição", "Expedition"), ("Delírio", "Delirium"), ("Fenda", "Breach"), ("Abismo", "Abyss"),
 ]
 def tr(text, language="pt"):
     """Traduz textos da interface; PT mantem acentuacao via pt()."""
+    if language == "en" and str(text) in _EN_EXACT:
+        return _EN_EXACT[str(text)]
     out = pt(str(text))
     if language != "en":
         for objective, portugues in zip(OBJECTIVES, OBJECTIVES_PT):
@@ -2463,6 +2474,17 @@ _PT_FIXES = [
     ("comecou", "começou"), ("Comecou", "Começou"), ("seguranca", "segurança"),
     ("Seguranca", "Segurança"), ("memoria", "memória"), ("area de transferencia", "área de transferência"),
     ("botao", "botão"), ("analise", "análise"), ("varias", "várias"), ("opcao", "opção"),
+    ("Tablets", "Tábuas"), ("Tablet", "Tábua"), ("tablets", "tábuas"), ("tablet", "tábua"),
+    ("Freedom of Faith", "Liberdade da Fé"), ("Wraeclast Besieged", "Wraeclast Sitiada"),
+    ("Clear Skies", "Céu Limpo"), ("Grand Expedition", "Grande Expedição"),
+    ("Scouring Flame", "Chama Expurgadora"), ("Gasp + Fire + Ward", "Suspiro + Fogo + Proteção"),
+    ("Wombgifts", "Dádivas"), ("Wombgift", "Dádiva"), ("Hiveblood", "Sangue da Colmeia"),
+    ("Remnant de Verisium", "Remanescente de Verísio"), ("Remnant", "Remanescente"),
+    ("Verisium", "Verísio"), ("Overseer", "Supervisor"), ("omens", "presságios"),
+    ("Expedicao", "Expedição"), ("expedicao", "expedição"), ("Delirium", "Delírio"),
+    ("Breach", "Fenda"), ("Abyss", "Abismo"), ("Salvaguarda Runica", "Salvaguarda Rúnica"),
+    ("explosoes", "explosões"), ("Dadivas", "Dádivas"), ("pressagios", "presságios"),
+    ("Unico", "Único"), ("unica", "única"), ("buffado", "fortalecido"),
 ]
 
 
