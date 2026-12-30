@@ -1740,10 +1740,26 @@ def main():
     attr_text.tag_configure("amarelo", foreground=AMBER, font=(FONT, 11, "bold"))
     attr_text.tag_configure("vermelho", foreground=RED, font=(FONT, 11, "bold"))
 
-    clear_btn = tk.Button(content, text="Limpar / recomeçar", relief="flat", cursor="hand2",
-                          bg=GOLD, fg="#14100a", activebackground=ACCENT_LIGHT,
-                          activeforeground="#14100a", font=(FONT, 12, "bold"), pady=8)
-    clear_btn.pack(fill="x", pady=(4, 0))
+    # Botao Limpar pequeno, clean e arredondado (pilula), so icone + nome.
+    clear_row = tk.Frame(content, bg=BG)
+    clear_row.pack(fill="x", pady=(6, 0))
+    clear_btn = tk.Canvas(clear_row, width=124, height=34, bg=BG,
+                          highlightthickness=0, cursor="hand2")
+    clear_btn.pack()
+    _clear_cb = {"fn": None}
+    def _draw_clear(hover=False):
+        clear_btn.delete("all")
+        fill = ACCENT_LIGHT if hover else GOLD
+        r, w, h = 17, 124, 34
+        clear_btn.create_arc(0, 0, 2*r, h, start=90, extent=180, fill=fill, outline=fill)
+        clear_btn.create_arc(w-2*r, 0, w, h, start=270, extent=180, fill=fill, outline=fill)
+        clear_btn.create_rectangle(r, 0, w-r, h, fill=fill, outline=fill)
+        clear_btn.create_text(w//2, h//2+1, text="↻  Limpar", fill="#14100a",
+                              font=(FONT, 11, "bold"))
+    _draw_clear()
+    clear_btn.bind("<Enter>", lambda e: _draw_clear(True))
+    clear_btn.bind("<Leave>", lambda e: _draw_clear(False))
+    clear_btn.bind("<Button-1>", lambda e: _clear_cb["fn"] and _clear_cb["fn"]())
 
     tip = {"win": None}
 
@@ -2040,7 +2056,7 @@ def main():
         attr_text.configure(state="disabled")
         refresh("Limpo. Copie a 1ª pedra com Ctrl+C.")
 
-    clear_btn.configure(command=clear_all)
+    _clear_cb["fn"] = clear_all
 
 
     # ---------- aba Opcoes ----------
@@ -2205,13 +2221,11 @@ def main():
             for row in tablet_rows:
                 row["frame"].pack(fill="x", pady=1)
             msg.configure(text="Copie as tablets que você tem na sua bag")
-            clear_btn.configure(text="Limpar tablets / recomeçar")
             refresh("Cada Ctrl+C numa tablet entra ordenada e eu indico "
                     "em qual pedra ela combina melhor.")
         elif name == "Opções":
             options_frame.pack(fill="x", before=attr_box)
             msg.configure(text="Opções do Mestre Farm")
-            clear_btn.configure(text="Limpar pedras / recomeçar")
             refresh("Perfil e tipo de personagem ajustam o peso do perigo "
                     "no ranking.")
         else:
@@ -2226,7 +2240,6 @@ def main():
                 else:
                     row["frame"].pack_forget()
             msg.configure(text="Copie as pedras que você tem na sua bag")
-            clear_btn.configure(text="Limpar / recomeçar")
             refresh("Ctrl+C numa pedra: entra na bolinha ordenada, melhor primeiro.")
 
     for name, b in tab_btns.items():
