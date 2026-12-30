@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.18 - Path of Exile 2
+MESTRE FARM OVERLAY v1.19 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -10,6 +10,9 @@ COMO USAR
 - Clique no icone pequeno sobre o jogo para abrir a telinha (arraste para mover).
 - Escolha o tipo de farm nos chips: todos visiveis (Moedas, Tablets venda, XP,
   Sustentar pedras, Itens raros, Unicos, Ritual, Fenda, Abismo, Delirio).
+- Ctrl+C numa pedra/tablet: aparece um pop-up ao lado do icone, mesmo com a
+  telinha fechada, com a nota, a cor da faixa e se e BOA ou RUIM para o
+  objetivo. Ele some sozinho; clicar nele abre a telinha.
 - Modo Uma por uma: Ctrl+C numa pedra/tablet mostra a nota em tamanho normal,
   ao lado o nome, se e BOA ou RUIM, e a legenda indicando que acima de 50
   as taxas/chances sao melhores e por que, para o
@@ -31,7 +34,7 @@ ATUALIZACOES
   (github.com/mestre-farm-poe2/mestre-farm-overlay).
 - Ao verificar/baixar aparece telinha de carregamento; quando a atualizacao
   termina, ele avisa e fecha/reabre o aplicativo automaticamente.
-- Quando sair versao nova, aparece selo no icone e o botao branco "Atualizar" (so aparece
+- Quando sair versao nova, aparece selo no icone e o botao dourado "Atualizar" (so aparece
   quando ha atualizacao disponivel):
   um clique baixa, aplica (com backup) e reinicia o programa.
 

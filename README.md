@@ -19,7 +19,11 @@ primeiro conforme o seu objetivo de farm.
    (arraste para mover; clique direito → **Sair** para fechar).
 4. Escolha o **tipo de farm** nos chips (todos visíveis) e o **modo**:
    **🎯 Uma por uma** ou **● 10 pedras**.
-5. No modo **uma por uma**, cada **Ctrl+C** numa pedra/tablet mostra a nota
+5. Cada **Ctrl+C** numa pedra/tablet mostra um **pop-up de notificação** ao
+   lado do ícone — mesmo com a telinha fechada — com a **nota**, a **cor da
+   faixa** e se ela é **BOA** ou **RUIM** para o objetivo; o pop-up some
+   sozinho em poucos segundos (clicar nele abre a telinha).
+   No modo **uma por uma**, cada **Ctrl+C** numa pedra/tablet mostra a nota
    em tamanho normal e, ao lado, nome, veredito **BOA** ou **RUIM**, com
    legenda indicando que **acima de 50 as taxas/chances são melhores** e
    explicando por que e quão boa ela é para

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.18 - Path of Exile 2
+Mestre Farm Overlay v1.19 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.18.0"
+APP_VERSION = "1.19.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -522,6 +522,23 @@ def single_verdict(item, objective):
     return {"good": good, "score": score, "quality": quality,
             "headline": headline, "direction": direction, "legend": legend,
             "kind_label": kind_label, "threshold": SINGLE_THRESHOLD}
+
+
+POPUP_MS = 4500
+
+
+def popup_notification(item, objective):
+    """Pop-up ao Ctrl+C (painel fechado, so o icone): nota, cor por
+    faixa e condicao boa/ruim, sem precisar abrir a telinha."""
+    v = single_verdict(item, objective)
+    color_name, color = score_color(v["score"], item.get("verdict", ""))
+    return {"score": v["score"], "good": v["good"],
+            "headline": v["headline"], "quality": v["quality"],
+            "condition": f"{v['headline']} · {v['quality']} para o objetivo",
+            "direction": v["direction"], "title": item.get("title", ""),
+            "kind_label": v["kind_label"], "objective": objective,
+            "color_name": color_name, "color": color,
+            "duration_ms": POPUP_MS}
 
 
 class StoneCapture:
@@ -1628,6 +1645,90 @@ def main():
             icon.create_oval(46, 2, 62, 18, fill="#e06c5a", outline="#ffffff", width=2)
             icon.create_text(54, 10, text="⬆", fill="#ffffff", font=(FONT, 9, "bold"))
 
+
+    # ---------- pop-up de nota ao Ctrl+C (sem abrir a telinha) ----------
+    popup = tk.Toplevel(root)
+    popup.overrideredirect(True)
+    popup.attributes("-topmost", True)
+    popup.configure(bg=PANEL, highlightbackground=BORDER, highlightthickness=2)
+    popup.withdraw()
+    popup_inner = tk.Frame(popup, bg=PANEL, padx=10, pady=8)
+    popup_inner.pack(fill="both", expand=True)
+    popup_score = tk.Label(popup_inner, text="—", width=5, bg=PANEL, fg=MUTED,
+                           font=(FONT, 20, "bold"), padx=6, pady=8)
+    popup_score.pack(side="left", padx=(0, 10))
+    popup_side = tk.Frame(popup_inner, bg=PANEL)
+    popup_side.pack(side="left", fill="both", expand=True)
+    popup_headline = tk.Label(popup_side, text="", bg=PANEL, fg=CREAM,
+                              anchor="w", font=(FONT, 12, "bold"))
+    popup_headline.pack(fill="x")
+    popup_name = tk.Label(popup_side, text="", bg=PANEL, fg=CREAM, anchor="w",
+                          justify="left", wraplength=230, font=(FONT, 10, "bold"))
+    popup_name.pack(fill="x", pady=(2, 0))
+    popup_direction = tk.Label(popup_side, text="", bg=PANEL, fg=MUTED,
+                               anchor="w", justify="left", wraplength=230,
+                               font=(FONT, 9))
+    popup_direction.pack(fill="x", pady=(2, 0))
+    popup_state = {"after": None}
+
+    def hide_popup():
+        if popup_state["after"] is not None:
+            try:
+                root.after_cancel(popup_state["after"])
+            except Exception:
+                pass
+            popup_state["after"] = None
+        popup.withdraw()
+
+    def show_popup(raw, kind):
+        """Notificacao rapida ao Ctrl+C: nota + cor da faixa + boa/ruim.
+
+        Aparece ao lado do icone mesmo com a telinha fechada, nao rouba
+        o foco do jogo e some sozinha (novo Ctrl+C troca o conteudo e
+        reinicia o tempo). Clicar no pop-up abre a telinha.
+        """
+        item = analyze_item(raw, state["objective"], state["profile"],
+                            state["archetype"])
+        note = popup_notification(item, state["objective"])
+        color = note["color"]
+        popup.configure(highlightbackground=color)
+        popup_score.configure(text=str(note["score"]), bg=color, fg=SCORE_FG)
+        popup_headline.configure(text=note["condition"], fg=color)
+        popup_name.configure(text=note["title"])
+        popup_direction.configure(text=note["direction"])
+        popup.update_idletasks()
+        width = max(300, popup.winfo_reqwidth())
+        height = popup.winfo_reqheight()
+        screen_w = root.winfo_screenwidth()
+        screen_h = root.winfo_screenheight()
+        x = root.winfo_x() + 72
+        if x + width > screen_w - 8:
+            x = root.winfo_x() - width - 8
+        x = max(8, min(x, screen_w - width - 8))
+        y = max(8, min(root.winfo_y(), screen_h - height - 8))
+        popup.geometry(f"{width}x{height}+{x}+{y}")
+        popup.deiconify()
+        popup.lift()
+        popup.attributes("-topmost", True)
+        if popup_state["after"] is not None:
+            try:
+                root.after_cancel(popup_state["after"])
+            except Exception:
+                pass
+        duration = 60000 if os.environ.get("MESTRE_DEMO_POPUP") else note["duration_ms"]
+        popup_state["after"] = root.after(duration, hide_popup)
+        return note
+
+    def _popup_click(_event=None):
+        hide_popup()
+        toggle_panel(True)
+        if state["mode"] == "uma":
+            show_tab("🎯 Uma por uma")
+
+    for _wd in (popup, popup_inner, popup_score, popup_side,
+                popup_headline, popup_name, popup_direction):
+        _wd.bind("<Button-1>", _popup_click)
+
     # ---------- telinha compacta ----------
     panel = tk.Toplevel(root)
     panel.title("Mestre Farm — Pedras")
@@ -1661,12 +1762,12 @@ def main():
                          activebackground=BTN_ACTIVE, font=(FONT, 9, "bold"),
                          padx=7, pady=1)
     hide_btn.pack(side="right", padx=2, pady=3)
-    # Botão Atualizar: branco, um pouco maior e só aparece quando há
+    # Botão Atualizar: cor dourada de antes e só aparece quando há
     # atualização disponível (ver _draw_update_btn).
-    update_btn = tk.Button(bar, text="⬆ Atualizar", bg="#ffffff", fg="#1a1207",
+    update_btn = tk.Button(bar, text="⬆ Atualizar", bg="#b7791f", fg="#ffffff",
                            relief="flat", cursor="hand2", bd=0,
-                           highlightbackground=GOLD, highlightthickness=1,
-                           activebackground="#ffe9a8", activeforeground="#1a1207",
+                           activebackground=BTN_ACTIVE,
+                           activeforeground="#ffffff",
                            font=(FONT, 9, "bold"), padx=9, pady=3)
     # Versãozinha simples: só o número, pequeno e sem destaque colorido.
     layout_lbl = tk.Label(bar, text=f"v{APP_VERSION}", bg=BAR, fg=MUTED,
@@ -2307,8 +2408,8 @@ def main():
     def _draw_update_btn():
         info = state.get("update")
         if info and not state.get("update_busy"):
-            update_btn.configure(text="⬆ Atualizar", bg="#ffffff",
-                                 fg="#1a1207")
+            update_btn.configure(text="⬆ Atualizar", bg="#b7791f",
+                                 fg="#ffffff")
             if not update_btn.winfo_ismapped():
                 update_btn.pack(side="right", padx=3, pady=3,
                                 before=hide_btn)
@@ -2452,11 +2553,10 @@ def main():
     def show_single(raw, kind):
         state["last_single"] = {"raw": raw, "kind": kind}
         draw_single()
-        if state["tab"] != "🎯 Uma por uma":
-            show_tab("🎯 Uma por uma")
-        if not state["panel_open"]:
-            toggle_panel(True)
-        panel.lift()
+        if state["panel_open"]:
+            if state["tab"] != "🎯 Uma por uma":
+                show_tab("🎯 Uma por uma")
+            panel.lift()
 
     def set_mode(mode):
         state["mode"] = mode
@@ -2601,6 +2701,9 @@ def main():
 
     # ---------- registro automatico por Ctrl+C (sem F9) ----------
     def register(raw):
+        if capture.paused:
+            return
+        show_popup(raw, "waystone")
         if state["mode"] == "uma":
             show_single(raw, "waystone")
         result = capture.add(raw)
@@ -2646,6 +2749,9 @@ def main():
                     "Copie a próxima com Ctrl+C.")
 
     def register_tablet(raw):
+        if capture_tablets.paused:
+            return
+        show_popup(raw, "tablet")
         if state["mode"] == "uma":
             show_single(raw, "tablet")
         result = capture_tablets.add(raw)
@@ -2748,8 +2854,13 @@ def main():
         if state["tab"] == "◆ Pedras" and state["ranked"]:
             show_attrs(state["ranked"][0]["capture_index"])
         root.geometry("+40+40")
-        toggle_panel(True)
-        panel.geometry("+112+40")
+        if os.environ.get("MESTRE_DEMO_POPUP"):
+            toggle_panel(False)
+            root.update_idletasks()
+            show_popup(demo_raws[0], "waystone")
+        else:
+            toggle_panel(True)
+            panel.geometry("+112+40")
 
     poll_clipboard()
     if not os.environ.get("MESTRE_DEMO"):
