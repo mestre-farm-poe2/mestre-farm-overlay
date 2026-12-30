@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.30 - Path of Exile 2
+MESTRE FARM OVERLAY v1.31 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -9,9 +9,9 @@ COMO ABRIR
 COMO USAR
 - Clique no icone pequeno sobre o jogo para abrir a telinha (arraste para mover).
 - Escolha 1) a mecanica (Geral, Ritual, Fenda, Abismo, Delirio, Expedicao,
-  Templo, Overseer/Chefes) e 2) o que farmar dentro dela, com o objetivo
-  mais comum primeiro (ex.: Ritual -> Itens raros, Unicos raros, Omens/Tributo).
-  Expedicao inclui Verisium/Remnant, runas e Salvaguarda Runica.
+  Templo, Supervisor/Chefes) e 2) o que farmar dentro dela, com o objetivo
+  mais comum primeiro (ex.: Ritual -> Itens raros, Unicos raros, Presságios/Tributo).
+  Expedicao inclui Verísio/Remanescente, runas e Salvaguarda Runica.
 - Ctrl+C numa pedra/tablet: aparece um pop-up ao lado do icone, mesmo com a
   telinha fechada, com a nota, a cor da faixa e se e BOA ou RUIM para o
   objetivo. Ele some sozinho; clicar nele abre a telinha. Tablet verificada

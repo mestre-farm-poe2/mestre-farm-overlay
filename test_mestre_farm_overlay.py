@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.30.0"
+assert APP_VERSION == "1.31.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -917,7 +917,7 @@ assert "toggle_maximize" in _src and "_panel_resized" in _src
 assert "winfo_screenwidth" in _src and "maximize_btn" in _src
 print("TAXAS AUTOMATICAS + FARM LIMPO + MAXIMIZAR v1.29 OK")
 
-# --- v1.30: Expedicao, Templo, Overseer/Chefes ---
+# --- v1.31: Expedicao, Templo, Overseer/Chefes ---
 from mestre_farm_overlay import (expedition_remnant_lines, runic_ward_lines,
                                 tablet_suggestions, meta_tablet_suggestions)
 assert OBJECTIVES[10].startswith("Expedição") and OBJECTIVES[11].startswith("Templo")
@@ -927,15 +927,24 @@ assert _exp["tablet_key"] == "expedition" and _exp["score"] >= 70, _exp
 assert any("Scouring Flame" in l for l in expedition_remnant_lines("Gasp Fire Ward"))
 assert any("Salvaguarda" in l for l in runic_ward_lines(0, {"peito": 180}))
 assert "Remnant" in meta_tablet_suggestions(OBJECTIVES[10])[0]
-print("EXPEDICAO TEMPLO OVERSEER v1.30 OK")
+print("EXPEDICAO TEMPLO OVERSEER v1.31 OK")
 
-# --- v1.30 categorias: mecanica -> objetivo mais comum primeiro ---
+# --- v1.31 categorias: mecanica -> objetivo mais comum primeiro ---
 from mestre_farm_overlay import MECHANICS, mechanic_goals, farm_label
 assert MECHANICS == ["Geral", "Ritual", "Fenda", "Abismo", "Delírio",
-                     "Expedição", "Templo", "Overseer/Chefes"]
+                     "Expedição", "Templo", "Supervisor/Chefes"]
 assert mechanic_goals("Ritual")[0][0] == "Itens raros"
-assert mechanic_goals("Expedição")[1][0] == "Verisium/Remnant"
+assert mechanic_goals("Expedição")[1][0] == "Verísio/Remanescente"
 assert farm_label("Ritual", "Itens raros") == "Ritual · Itens raros"
 _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert "1) MECÂNICA" in _src and "2) O QUE FARMAR" in _src
-print("CATEGORIAS MECANICA OBJETIVO v1.30 OK")
+print("CATEGORIAS MECANICA OBJETIVO v1.31 OK")
+
+# --- v1.31 rotulos PT; EN so no idioma ingles ---
+from mestre_farm_overlay import GOALS_EN, MECHANICS_EN, objective_text, OBJECTIVES as _OBJ
+assert mechanic_goals("Expedição")[2][0] == "Diários/Runas"
+assert GOALS_EN["Verísio/Remanescente"] == "Verisium/Remnant"
+assert GOALS_EN["Diários/Runas"] == "Logbooks/Runes"
+assert MECHANICS_EN["Supervisor/Chefes"] == "Overseer/Bosses"
+assert "Verísio" in objective_text(_OBJ[10]) and "Verisium" in objective_text(_OBJ[10], "en")
+print("ROTULOS PT v1.31 OK")

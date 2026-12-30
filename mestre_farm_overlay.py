@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.30 - Path of Exile 2
+Mestre Farm Overlay v1.31 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -130,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.30.0"
+APP_VERSION = "1.31.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -161,13 +161,19 @@ CHIP_COLORS = ["#f5b921", "#e5484d", "#30a46c", "#3e8ef7", "#8e6cc8",
                "#f76b15", "#12a594", "#e93d82", "#6e56cf", "#46a758",
                "#b7791f", "#7c3aed", "#dc2626"]
 # Todos os tipos de farm visiveis como chips (sem esconder no "+").
-OBJECTIVE_CHIPS = [("Moedas", OBJECTIVES[0]), ("Tablets venda", OBJECTIVES[1]),
+OBJECTIVES_PT = ["Moedas (Divino/Caos/Exaltado)", "Tábuas para vender",
+                 "XP / subir nível", "Sustentar pedras-guia",
+                 "Itens raros para vender", "Únicos raros (Headhunter/Mageblood)",
+                 "Altares do Ritual (tributo/presságios)", "Fenda", "Abismo",
+                 "Delírio", "Expedição (Verísio/Remanescente)",
+                 "Templo (Vaal)", "Supervisor / Chefes"]
+OBJECTIVE_CHIPS = [("Moedas", OBJECTIVES[0]), ("Tábuas venda", OBJECTIVES[1]),
                    ("XP", OBJECTIVES[2]), ("Sustentar pedras", OBJECTIVES[3]),
                    ("Itens raros", OBJECTIVES[4]), ("Únicos", OBJECTIVES[5]),
                    ("Ritual", OBJECTIVES[6]), ("Fenda", OBJECTIVES[7]),
                    ("Abismo", OBJECTIVES[8]), ("Delírio", OBJECTIVES[9]),
                    ("Expedição", OBJECTIVES[10]), ("Templo", OBJECTIVES[11]),
-                   ("Overseer/Chefes", OBJECTIVES[12])]
+                   ("Supervisor/Chefes", OBJECTIVES[12])]
 LANGUAGES = ("pt", "en")
 OBJECTIVES_EN = ["Currency (Divine/Chaos/Exalted)", "Tablets to sell",
                  "XP / leveling", "Sustain waystones", "Rare items to sell",
@@ -187,34 +193,34 @@ OBJECTIVE_CHIPS_EN = [("Currency", OBJECTIVES[0]), ("Sell tablets", OBJECTIVES[1
 # objetivo mais comum primeiro. O indice aponta para OBJECTIVES
 # (pontuacao existente, sem mudar nota/cor da mesma pedra).
 MECHANIC_CATEGORIES = [
-    ("Geral", [("Moedas", 0), ("Itens raros", 4), ("Tablets p/ vender", 1),
+    ("Geral", [("Moedas", 0), ("Itens raros", 4), ("Tábuas p/ vender", 1),
                ("XP", 2), ("Sustentar pedras", 3)]),
-    ("Ritual", [("Itens raros", 6), ("Únicos raros", 5), ("Omens/Tributo", 6),
-                ("Moedas", 0), ("XP", 2), ("Tablets p/ vender", 1)]),
-    ("Fenda", [("Wombgifts/Hiveblood", 7), ("Moedas", 0), ("Itens raros", 4), ("XP", 2)]),
-    ("Abismo", [("Omens", 8), ("Moedas", 0), ("Ossos/Profundezas", 8),
+    ("Ritual", [("Itens raros", 6), ("Únicos raros", 5), ("Presságios/Tributo", 6),
+                ("Moedas", 0), ("XP", 2), ("Tábuas p/ vender", 1)]),
+    ("Fenda", [("Dádivas/Sangue da Colmeia", 7), ("Moedas", 0), ("Itens raros", 4), ("XP", 2)]),
+    ("Abismo", [("Presságios", 8), ("Moedas", 0), ("Ossos/Profundezas", 8),
                 ("Itens raros", 4), ("XP", 2)]),
-    ("Delírio", [("Fragmentos/Simulacrum", 9), ("Moedas", 0), ("Itens raros", 4), ("XP", 2)]),
-    ("Expedição", [("Moedas", 0), ("Verisium/Remnant", 10),
-                   ("Logbooks/Runas", 10), ("XP", 2)]),
+    ("Delírio", [("Fragmentos/Simulacro", 9), ("Moedas", 0), ("Itens raros", 4), ("XP", 2)]),
+    ("Expedição", [("Moedas", 0), ("Verísio/Remanescente", 10),
+                   ("Diários/Runas", 10), ("XP", 2)]),
     ("Templo", [("Moedas", 0), ("Cristais/Infusores", 11), ("Itens raros", 4), ("XP", 2)]),
-    ("Overseer/Chefes", [("Loot do chefe", 12), ("Moedas", 0),
+    ("Supervisor/Chefes", [("Saque do chefe", 12), ("Moedas", 0),
                          ("Sustentar pedras", 3), ("XP", 2)]),
 ]
 MECHANICS = [name for name, _goals in MECHANIC_CATEGORIES]
 MECHANIC_GOALS = dict(MECHANIC_CATEGORIES)
 MECHANICS_EN = {"Geral": "General", "Ritual": "Ritual", "Fenda": "Breach",
                 "Abismo": "Abyss", "Delírio": "Delirium", "Expedição": "Expedition",
-                "Templo": "Temple", "Overseer/Chefes": "Overseer/Bosses"}
+                "Templo": "Temple", "Supervisor/Chefes": "Overseer/Bosses"}
 GOALS_EN = {"Moedas": "Currency", "Itens raros": "Rare items",
-            "Tablets p/ vender": "Sell tablets", "XP": "XP",
+            "Tábuas p/ vender": "Sell tablets", "XP": "XP",
             "Sustentar pedras": "Sustain stones", "Únicos raros": "Rare uniques",
-            "Omens/Tributo": "Omens/Tribute", "Omens": "Omens",
+            "Presságios/Tributo": "Omens/Tribute", "Presságios": "Presságios",
             "Ossos/Profundezas": "Bones/Depths",
-            "Fragmentos/Simulacrum": "Fragments/Simulacrum",
-            "Verisium/Remnant": "Verisium/Remnant", "Logbooks/Runas": "Logbooks/Runes",
-            "Cristais/Infusores": "Crystals/Infusers", "Loot do chefe": "Boss loot",
-            "Wombgifts/Hiveblood": "Wombgifts/Hiveblood"}
+            "Fragmentos/Simulacro": "Fragments/Simulacrum",
+            "Verísio/Remanescente": "Verisium/Remnant", "Diários/Runas": "Logbooks/Runes",
+            "Cristais/Infusores": "Crystals/Infusers", "Saque do chefe": "Boss loot",
+            "Dádivas/Sangue da Colmeia": "Dádivas/Sangue da Colmeia"}
 
 def mechanic_goals(mechanic):
     return list(MECHANIC_GOALS.get(mechanic, MECHANIC_GOALS["Geral"]))
@@ -224,23 +230,23 @@ def farm_label(mechanic, goal):
 
 
 def objective_text(objective, language="pt"):
-    if language == "en" and objective in OBJECTIVES:
-        return OBJECTIVES_EN[OBJECTIVES.index(objective)]
+    if objective in OBJECTIVES:
+        return (OBJECTIVES_EN if language == "en" else OBJECTIVES_PT)[OBJECTIVES.index(objective)]
     return objective
 
 _EN_EXACT = {
- "🎯 Uma": "🎯 One", "◆ Pedras": "◆ Stones", "🧩 Combinação": "🧩 Combination", "🧩 Combo": "🧩 Combo",
+ "🎯 Uma": "🎯 One", "◆ Pedras": "◆ Stones", "▦ Tábuas": "▦ Tablets", "🧩 Combinação": "🧩 Combination", "🧩 Combo": "🧩 Combo",
  "🔍 Detalhe": "🔍 Detail", "🏆 Melhores": "🏆 Best", "💰 Farm": "💰 Farm",
  "Calculadora de farm no mapa": "Map farm calculator",
  "Melhores combinações de farm": "Best farm combinations", "⚙ Opções": "⚙ Options", "⬆ Atualizar": "⬆ Update",
  "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "1) MECÂNICA": "1) MECHANIC", "2) O QUE FARMAR": "2) WHAT TO FARM", "MODO": "MODE",
  "🎯 Uma por uma": "🎯 One by one", "● 10 pedras": "● 10 stones",
  "Copie as pedras que você tem na sua bag": "Copy the waystones in your bag",
- "Copie as tablets que você tem na sua bag": "Copy the tablets in your bag",
+ "Copie as tábuas que você tem na sua bag": "Copy the tablets in your bag",
  "Ctrl+C numa pedra: ela entra já ordenada.": "Ctrl+C a waystone: it is added already ranked.",
  "aguardando": "waiting", "— aguardando Ctrl+C —": "— waiting for Ctrl+C —",
- "Copie uma pedra ou tablet com Ctrl+C": "Copy a waystone or tablet with Ctrl+C",
- "Copie a próxima pedra ou tablet com Ctrl+C.": "Copy the next waystone or tablet with Ctrl+C.",
+ "Copie uma pedra ou tábua com Ctrl+C": "Copy a waystone or tablet with Ctrl+C",
+ "Copie a próxima pedra ou tábua com Ctrl+C.": "Copy the next waystone or tablet with Ctrl+C.",
  "🧩 Gerar melhor combinação": "🧩 Generate best combination",
  "Perfil de risco:": "Risk profile:", "Tipo de personagem:": "Character type:",
  "Idioma / Language:": "Language / Idioma:",
@@ -252,9 +258,9 @@ _EN_EXACT = {
  "NÃO RODAR — VENDER/RERROLAR": "DON'T RUN — SELL/REROLL",
  "NÃO RODAR / MUITO PERIGOSA": "DON'T RUN / VERY DANGEROUS",
  "Uma por uma: copie e veja a nota": "One by one: copy and see the score",
- "Melhores tablets para a pedra desejada": "Best tablets for the desired waystone",
+ "Melhores tábuas para a pedra desejada": "Best tablets for the desired waystone",
  "Opções do Mestre Farm": "Mestre Farm options",
- "Detalhe da pedra/tablet selecionada": "Selected waystone/tablet detail",
+ "Detalhe da pedra/tábua selecionada": "Selected waystone/tablet detail",
  "Perfil e tipo de personagem ajustam o peso do perigo no ranking.":
  "Risk profile and character type adjust how much danger weighs in the ranking.",
 }
@@ -286,7 +292,7 @@ _EN_PARTS = [
  ("Abaixo de 50, as taxas/chances são piores.", "Below 50, rates/chances are worse."),
  ("10 PEDRAS — melhor → pior (esq. p/ dir., cima p/ baixo)",
   "10 WAYSTONES — best → worst (left to right, top to bottom)"),
- ("TABLETS — melhores primeiro, com a pedra indicada",
+ ("TÁBUAS — melhores primeiro, com a pedra indicada",
   "TABLETS — best first, with the suggested waystone"),
  ("pedras", "stones"), ("pedra", "waystone"), ("Pedra-guia nível", "Waystone tier"),
  ("Pedra-Guia (Nível", "Waystone (Tier"), ("Atributos:", "Attributes:"),
@@ -305,6 +311,8 @@ def tr(text, language="pt"):
     """Traduz textos da interface; PT mantem acentuacao via pt()."""
     out = pt(str(text))
     if language != "en":
+        for objective, portugues in zip(OBJECTIVES, OBJECTIVES_PT):
+            out = out.replace(objective, portugues)
         return out
     if out in _EN_EXACT:
         return _EN_EXACT[out]
@@ -2715,8 +2723,8 @@ def main():
              "timer_running": False, "timer_started": None, "timer_elapsed": 0,
              "mode": settings.get("view_mode") if settings.get("view_mode") in VIEW_MODES else "uma",
              "language": os.environ.get("MESTRE_DEMO_LANG") if os.environ.get("MESTRE_DEMO_LANG") in LANGUAGES else (settings.get("language") if settings.get("language") in LANGUAGES else "pt"),
-             "mechanic": settings.get("mechanic") if settings.get("mechanic") in MECHANICS else "Geral",
-             "goal": settings.get("goal") if settings.get("goal") in [g for g, _i in mechanic_goals(settings.get("mechanic") if settings.get("mechanic") in MECHANICS else "Geral")] else mechanic_goals(settings.get("mechanic") if settings.get("mechanic") in MECHANICS else "Geral")[0][0],
+             "mechanic": MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) if MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) in MECHANICS else "Geral",
+             "goal": GOAL_ALIASES.get(settings.get("goal"), settings.get("goal")) if GOAL_ALIASES.get(settings.get("goal"), settings.get("goal")) in [g for g, _i in mechanic_goals(MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) if MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) in MECHANICS else "Geral")] else mechanic_goals(MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) if MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) in MECHANICS else "Geral")[0][0],
              "last_single": None}
     def T(text):
         return tr(text, state["language"])
@@ -2922,7 +2930,7 @@ def main():
     # Abas de baixo: so estas cinco.
     for name, label in (("🎯 Uma por uma", "🎯 Uma por uma"),
                         ("◆ Pedras", "◆ Pedras"),
-                        ("▦ Tablets", "▦ Tablets"),
+                        ("▦ Tablets", "▦ Tábuas"),
                         ("🧩 Combinação", "🧩 Combo"),
                         ("💰 Farm", "💰 Farm")):
         b = tk.Button(tabbar, text=label, relief="flat", cursor="hand2",
@@ -3004,7 +3012,7 @@ def main():
         save_settings(settings)
         if objective_var.get() == objective:
             draw_chips()
-            refresh(f"Farm: {farm_label(state['mechanic'], goal)}. Pedras e tablets reordenadas — melhor em cima.")
+            refresh(f"Farm: {farm_label(state['mechanic'], goal)}. Pedras e tábuas reordenadas — melhor em cima.")
         else:
             objective_var.set(objective)
 
@@ -3053,7 +3061,7 @@ def main():
     stones_frame.pack(fill="x")
     tablets_head = tk.Label(content, bg=BG, fg=GOLD, anchor="w",
                             font=(FONT, 10, "bold"),
-                            text="TABLETS — melhores primeiro, com a pedra indicada")
+                            text="TÁBUAS — melhores primeiro, com a pedra indicada")
     tablets_head.pack(fill="x", pady=(6, 2))
     tablets_frame = tk.Frame(content, bg=BG)
     tablets_frame.pack(fill="x")
@@ -3070,7 +3078,7 @@ def main():
     single_score.pack(side="left", padx=(0, 12))
     single_side = tk.Frame(single_top, bg=PANEL)
     single_side.pack(side="left", fill="x", expand=True)
-    single_name = tk.Label(single_side, text="Copie uma pedra ou tablet com Ctrl+C",
+    single_name = tk.Label(single_side, text="Copie uma pedra ou tábua com Ctrl+C",
                            bg=PANEL, fg=CREAM, anchor="w", justify="left",
                            wraplength=270, font=(FONT, 12, "bold"))
     single_name.pack(fill="x")
@@ -3090,7 +3098,7 @@ def main():
     single_legend.pack(fill="x", pady=(4, 0))
     single_next = tk.Label(single_frame, bg=PANEL, fg=MUTED, anchor="w",
                            justify="left", wraplength=410, font=(FONT, 10),
-                           text="Copie a próxima pedra ou tablet com Ctrl+C.")
+                           text="Copie a próxima pedra ou tábua com Ctrl+C.")
     single_next.pack(fill="x", pady=(8, 0))
 
     # Aba Combinação: gera a melhor pedra + tablets entre as copiadas.
@@ -3099,7 +3107,7 @@ def main():
     combo_intro = tk.Label(combo_frame,
              text="1) Copie a pedra desejada com Ctrl+C.\n"
                   "2) Escolha a mecânica e o objetivo nos chips acima.\n"
-                  "3) Copie as tablets e gere as melhores para essa pedra.",
+                  "3) Copie as tábuas e gere as melhores para essa pedra.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left",
              wraplength=410, font=(FONT, 9))
     combo_intro.pack(fill="x", pady=(0, 6))
@@ -3890,7 +3898,7 @@ def main():
 
     def draw_tablet_rows():
         tablets_head.configure(
-            text=T("TABLETS — melhores primeiro, com a pedra indicada") + f" · {capture_tablets.count}/{SLOTS}")
+            text=T("TÁBUAS — melhores primeiro, com a pedra indicada") + f" · {capture_tablets.count}/{SLOTS}")
         for idx, row in enumerate(tablet_rows):
             ball = row["ball"]
             ball.delete("all")
@@ -3949,7 +3957,7 @@ def main():
         state["ranked_tablets"] = rank_tablets(capture_tablets.raws, state["objective"],
                                                state["profile"], state["ranked"])
         if state["tab"] == "▦ Tablets":
-            counter.configure(text=f"{capture_tablets.count}/{SLOTS} tablets",
+            counter.configure(text=f"{capture_tablets.count}/{SLOTS} tábuas",
                               fg=GREEN if capture_tablets.complete else GOLD)
         else:
             counter.configure(text=f"{capture.count}/{SLOTS} " + T("pedras"),
@@ -3988,13 +3996,13 @@ def main():
             state["last_single"] = None
             reset_clipboard_gate()
             draw_single()
-            refresh("Limpo. Copie a próxima pedra ou tablet com Ctrl+C.")
+            refresh("Limpo. Copie a próxima pedra ou tábua com Ctrl+C.")
             return
         if state["tab"] == "▦ Tablets":
             capture_tablets.clear()
             state["selected_tablet"] = None
             reset_clipboard_gate()
-            refresh("Tablets limpas. Copie a 1ª tablet com Ctrl+C.")
+            refresh("Tábuas limpas. Copie a 1ª tábua com Ctrl+C.")
             return
         capture.clear()
         state["selected"] = None
@@ -4005,7 +4013,7 @@ def main():
         attr_text.insert("end", "Cada Ctrl+C numa pedra-guia entra nas 10 pedras já ordenada "
                                 "para o objetivo escolhido: melhor primeiro (verde), "
                                 "pior por último (vermelho). Depois copie as tablets na "
-                                "aba Tablets: eu indico quais combinam com cada pedra.",
+                                "aba Tábuas: eu indico quais combinam com cada pedra.",
                          "muted")
         attr_text.configure(state="disabled")
         refresh("Limpo. Copie a 1ª pedra com Ctrl+C.")
@@ -4031,7 +4039,7 @@ def main():
             state[k] = v.get()
             settings[k] = v.get()
             save_settings(settings)
-            refresh("Ajuste salvo. Pedras e tablets reordenadas para o objetivo.")
+            refresh("Ajuste salvo. Pedras e tábuas reordenadas para o objetivo.")
         var.trace_add("write", _changed)
         menu._label_widget = lbl
         menu._label_text = label
@@ -4060,7 +4068,7 @@ def main():
         capture.paused = capture_tablets.paused = bool(pause_var.get())
         refresh("Captura automática pausada. Ctrl+C não registra nada."
                 if pause_var.get() else
-                "Captura automática ligada: Ctrl+C registra pedra/tablet.")
+                "Captura automática ligada: Ctrl+C registra pedra/tábua.")
     pause_check = tk.Checkbutton(options_frame, text="Pausar captura automática (Ctrl+C)",
                    variable=pause_var, command=_toggle_pause, bg=BG, fg=CREAM,
                    selectcolor=PANEL, activebackground=BG,
@@ -4070,7 +4078,7 @@ def main():
     options_desc = tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
              wraplength=430, font=(FONT, 10),
              text="Layout C verde: 10 pedras (melhor primeiro), "
-                  "tablets embaixo com a pedra indicada. Passe o mouse para "
+                  "tábuas embaixo com a pedra indicada. Passe o mouse para "
                   "ver os parâmetros; clique para motivos e cuidados. "
                   "Trocar o objetivo reordena tudo na hora, sem recopiar. "
                   "Para fechar o aplicativo: botão ✕ no canto da telinha "
@@ -4308,7 +4316,7 @@ def main():
         last = state.get("last_single")
         if not last:
             single_score.configure(text="—", bg=PANEL, fg=MUTED)
-            single_name.configure(text="Copie uma pedra ou tablet com Ctrl+C")
+            single_name.configure(text="Copie uma pedra ou tábua com Ctrl+C")
             single_headline.configure(text="", fg=MUTED)
             single_direction.configure(text="", fg=MUTED)
             single_legend.configure(
@@ -4407,13 +4415,13 @@ def main():
             tablets_frame.pack(fill="x", before=clear_row)
             for row in tablet_rows:
                 row["frame"].pack(fill="x", pady=1)
-            msg.configure(text=T("Copie as tablets que você tem na sua bag"))
+            msg.configure(text=T("Copie as tábuas que você tem na sua bag"))
             refresh("Cada Ctrl+C numa tablet entra ordenada e eu indico "
                     "em qual pedra ela combina melhor.")
         elif name == "🧩 Combinação":
             combo_frame.pack(fill="x", pady=(6, 0), before=clear_row)
             generate_combination()
-            msg.configure(text=T("Melhores tablets para a pedra desejada"))
+            msg.configure(text=T("Melhores tábuas para a pedra desejada"))
             refresh("Copie a pedra desejada, escolha o objetivo e eu "
                     "mostro as melhores tablets para ela.")
         elif name == "🏆 Melhores":
@@ -4434,7 +4442,7 @@ def main():
                     "no ranking.")
         elif name == "🔍 Detalhe":
             attr_box.pack(fill="both", expand=True, pady=(4, 0), before=clear_row)
-            msg.configure(text=T("Detalhe da pedra/tablet selecionada"))
+            msg.configure(text=T("Detalhe da pedra/tábua selecionada"))
             refresh("Clique numa pedra ou tablet para ver nota, motivos, "
                     "cuidados e atributos aqui, sem apertar.")
         else:
@@ -4465,7 +4473,7 @@ def main():
         draw_single()
         if state["tab"] == "🏆 Melhores":
             draw_best_combos()
-        refresh(f"Farm: {farm_label(state['mechanic'], state['goal'])}. Pedras e tablets reordenadas — melhor em cima.")
+        refresh(f"Farm: {farm_label(state['mechanic'], state['goal'])}. Pedras e tábuas reordenadas — melhor em cima.")
         if state["tab"] == "▦ Tablets" and state["selected_tablet"] is not None \
                 and state["selected_tablet"] < capture_tablets.count:
             show_tablet_attrs(state["selected_tablet"])
@@ -4694,7 +4702,7 @@ def main():
     def apply_language():
         lang = state["language"]
         for name, b in tab_btns.items():
-            label = {"🎯 Uma por uma": "🎯 Uma por uma", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙", "💰 Farm": "💰 Farm", "🏆 Melhores": "🏆 Top", "🔍 Detalhe": "🔍 Det."}.get(name, name)
+            label = {"🎯 Uma por uma": "🎯 Uma por uma", "▦ Tablets": "▦ Tábuas", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙", "💰 Farm": "💰 Farm", "🏆 Melhores": "🏆 Top", "🔍 Detalhe": "🔍 Det."}.get(name, name)
             b.configure(text=T(label))
         objective_head.configure(text=T("1) MECÂNICA"))
         goal_head.configure(text=T("2) O QUE FARMAR"))
@@ -4710,10 +4718,10 @@ def main():
             if lang == "en" else
             "1) Copie a pedra desejada com Ctrl+C.\n"
             "2) Escolha a mecânica e o objetivo nos chips acima.\n"
-            "3) Copie as tablets e gere as melhores para essa pedra."))
+            "3) Copie as tábuas e gere as melhores para essa pedra."))
         combo_btn.configure(text=T("🧩 Gerar melhor combinação"))
-        single_name.configure(text=T("Copie uma pedra ou tablet com Ctrl+C"))
-        single_next.configure(text=T("Copie a próxima pedra ou tablet com Ctrl+C."))
+        single_name.configure(text=T("Copie uma pedra ou tábua com Ctrl+C"))
+        single_next.configure(text=T("Copie a próxima pedra ou tábua com Ctrl+C."))
         for menu in (profile_menu, archetype_menu):
             menu._label_widget.configure(text=T(menu._label_text))
         pause_check.configure(text=T("Pausar captura automática (Ctrl+C)"))
