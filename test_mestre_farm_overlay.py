@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.32.0"
+assert APP_VERSION == "1.33.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -958,3 +958,13 @@ for _mech, _goals in MECHANIC_CATEGORIES:
         assert len(_combo) == 3 and all(c[0] in TABLET_IMAGES_B64 for c in _combo), (_mech,_goal,_combo)
 assert [c[0] for c in common_tablet_combo("Ritual","Itens raros")] == ["ritual","ritual","irradiada"]
 print("COMBINACAO TABUAS COMPACTA v1.32 OK")
+
+# --- v1.33 pedra mais comum junto da combinacao, por mecanica ---
+from mestre_farm_overlay import common_stone_text
+for _mech, _goals in MECHANIC_CATEGORIES:
+    for _goal, _idx in _goals:
+        _txt = common_stone_text(_mech, _goal)
+        assert _txt.startswith("◆ Pedra mais comum: Pedra"), (_mech, _goal, _txt)
+assert "tamanho de grupo" in common_stone_text("Ritual", "Itens raros")
+assert common_stone_text("Ritual", "Itens raros") != common_stone_text("Expedição", "Moedas")
+print("PEDRA MAIS COMUM v1.33 OK")

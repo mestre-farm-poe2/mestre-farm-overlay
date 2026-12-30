@@ -130,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.32.0"
+APP_VERSION = "1.33.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -275,6 +275,18 @@ def common_tablet_combo(mechanic, goal):
     if main:
         return [(main,"monstros raros","rare monsters"),(main,"raridade","rarity"),("irradiada","monstros raros","rare monsters")]
     return [("irradiada","monstros raros","rare monsters"),("fenda","densidade","density"),("abismo","monstros raros","rare monsters")]
+
+def common_stone_text(mechanic, goal, language="pt"):
+    """Pedra mais comum da mecanica/objetivo, com caracteristicas.
+
+    Reaproveita a pedra ideal meta do objetivo correspondente, para a
+    faixa 3) mostrar, ao clicar na mecanica, a combinacao de tabuas e
+    a pedra mais comum daquele farm.
+    """
+    obj_idx = dict(mechanic_goals(mechanic)).get(goal, 0)
+    stone = BEST_FARM_COMBOS[OBJECTIVES[obj_idx]]["stone"]
+    label = "Most common stone" if language == "en" else "Pedra mais comum"
+    return f"◆ {label}: {stone}"
 
 def mechanic_goals(mechanic):
     return list(MECHANIC_GOALS.get(mechanic, MECHANIC_GOALS["Geral"]))
@@ -3049,12 +3061,14 @@ def main():
         for child in common_frame.winfo_children():
             child.destroy()
         en = state["language"] == "en"
+        row = tk.Frame(common_frame, bg=PANEL)
+        row.pack(fill="x")
         for i, (key, detail_pt, detail_en) in enumerate(
                 common_tablet_combo(state["mechanic"], state["goal"])):
             if i:
-                tk.Label(common_frame, text="+", bg=PANEL, fg=GOLD,
+                tk.Label(row, text="+", bg=PANEL, fg=GOLD,
                          font=(FONT, 11, "bold")).pack(side="left", padx=1)
-            cell = tk.Frame(common_frame, bg=PANEL)
+            cell = tk.Frame(row, bg=PANEL)
             cell.pack(side="left", expand=True)
             img = _tablet_img(key)
             tk.Label(cell, image=img, bg=PANEL).pack()
@@ -3062,6 +3076,10 @@ def main():
                      fg=CREAM, font=(FONT, 7, "bold")).pack()
             tk.Label(cell, text=detail_en if en else detail_pt, bg=PANEL,
                      fg=MUTED, font=(FONT, 6)).pack()
+        tk.Label(common_frame, bg=PANEL, fg=CREAM, anchor="w",
+                 justify="left", wraplength=430, font=(FONT, 7),
+                 text=common_stone_text(state["mechanic"], state["goal"],
+                                        state["language"])).pack(fill="x", pady=(2, 0))
 
     def draw_chips():
         for mech, (b, color) in mechanic_btns.items():
