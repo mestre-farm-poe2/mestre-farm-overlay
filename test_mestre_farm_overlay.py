@@ -347,7 +347,7 @@ from mestre_farm_overlay import (APP_VERSION, parse_version, is_newer_version,
                                 check_for_update, apply_update_zip)
 assert parse_version("v1.13.0") == (1, 13, 0)
 assert parse_version("1.9") == (1, 9, 0)
-assert is_newer_version("v1.18.0") and not is_newer_version(APP_VERSION)
+assert is_newer_version("v1.19.0") and not is_newer_version(APP_VERSION)
 assert not is_newer_version("v1.12.9") and not is_newer_version("lixo")
 _rel = {"tag_name": "v9.9.9", "body": "novidades", "assets": [
     {"name": "completo.zip", "browser_download_url": "https://x/completo.zip"},
@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.17.0"
+assert APP_VERSION == "1.18.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -524,3 +524,11 @@ for _raw, _key in _tablet_cases:
 assert _cap_tablets.count == 10
 assert len(_rank_tablets(_cap_tablets.raws, OBJECTIVES[0])) == 10
 print("TABLETS PT/EN CAPTURA + RANKING OK")
+
+# --- v1.18: botao Atualizar branco, maior e so com atualizacao ---
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert 'text="⬆ Atualizar", bg="#ffffff"' in _src
+assert "update_btn.pack_forget()" in _src
+assert "Atualizar agora" not in _src
+assert "Atualizar v{info" not in _src
+print("BOTAO ATUALIZAR BRANCO SO COM UPDATE OK")

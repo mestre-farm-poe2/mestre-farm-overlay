@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.17 - Path of Exile 2
+MESTRE FARM OVERLAY v1.18 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -31,7 +31,8 @@ ATUALIZACOES
   (github.com/mestre-farm-poe2/mestre-farm-overlay).
 - Ao verificar/baixar aparece telinha de carregamento; quando a atualizacao
   termina, ele avisa e fecha/reabre o aplicativo automaticamente.
-- Quando sair versao nova, aparece selo no icone e o botao vira "seta vX.Y.Z":
+- Quando sair versao nova, aparece selo no icone e o botao branco "Atualizar" (so aparece
+  quando ha atualizacao disponivel):
   um clique baixa, aplica (com backup) e reinicia o programa.
 
 SEGURANCA

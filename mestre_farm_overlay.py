@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.17 - Path of Exile 2
+Mestre Farm Overlay v1.18 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.17.0"
+APP_VERSION = "1.18.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -1661,11 +1661,13 @@ def main():
                          activebackground=BTN_ACTIVE, font=(FONT, 9, "bold"),
                          padx=7, pady=1)
     hide_btn.pack(side="right", padx=2, pady=3)
-    update_btn = tk.Button(bar, text="⬆ Atualizar", bg=BTN, fg=GOLD, relief="flat",
-                           cursor="hand2", activebackground=BTN_ACTIVE,
-                           activeforeground="#ffffff", font=(FONT, 8, "bold"),
-                           padx=5, pady=2)
-    update_btn.pack(side="right", padx=2, pady=3)
+    # Botão Atualizar: branco, um pouco maior e só aparece quando há
+    # atualização disponível (ver _draw_update_btn).
+    update_btn = tk.Button(bar, text="⬆ Atualizar", bg="#ffffff", fg="#1a1207",
+                           relief="flat", cursor="hand2", bd=0,
+                           highlightbackground=GOLD, highlightthickness=1,
+                           activebackground="#ffe9a8", activeforeground="#1a1207",
+                           font=(FONT, 9, "bold"), padx=9, pady=3)
     # Versãozinha simples: só o número, pequeno e sem destaque colorido.
     layout_lbl = tk.Label(bar, text=f"v{APP_VERSION}", bg=BAR, fg=MUTED,
                           font=(FONT, 8), padx=4, pady=4)
@@ -2304,13 +2306,14 @@ def main():
 
     def _draw_update_btn():
         info = state.get("update")
-        if state.get("update_busy"):
-            update_btn.configure(text="… Verificando", bg=BTN, fg=MUTED)
-        elif info:
-            update_btn.configure(text=f"⬆ Atualizar v{info['version']}", bg="#b7791f",
-                                 fg="#ffffff")
+        if info and not state.get("update_busy"):
+            update_btn.configure(text="⬆ Atualizar", bg="#ffffff",
+                                 fg="#1a1207")
+            if not update_btn.winfo_ismapped():
+                update_btn.pack(side="right", padx=3, pady=3,
+                                before=hide_btn)
         else:
-            update_btn.configure(text="⬆ Atualizar", bg=BTN, fg=GOLD)
+            update_btn.pack_forget()
         draw_icon()
 
     def _update_found(info, manual=False):
@@ -2321,7 +2324,7 @@ def main():
         _draw_update_btn()
         if info:
             refresh(f"⬆ Versão nova v{info['version']} disponível! "
-                    "Clique no botão ⬆ no canto para baixar e atualizar.")
+                    "Clique em ⬆ Atualizar para baixar e atualizar.")
             if not state["panel_open"]:
                 toggle_panel(True)
         elif manual:
@@ -2392,7 +2395,7 @@ def main():
     def _update_failed(exc):
         state["update_busy"] = False
         show_loading("Não consegui atualizar",
-                     f"{exc}. Tente de novo no botão ⬆ Atualizar.")
+                     f"{exc}. Tente de novo em Opções > Verificar atualizações.")
         root.after(2600, hide_loading)
         _draw_update_btn()
         refresh(f"Não consegui atualizar ({exc}). Tente de novo no botão ⬆.")
@@ -2738,6 +2741,9 @@ def main():
             state["mode"] = "uma"
             draw_mode_btns()
             show_single(demo_raws[0], "waystone")
+        if os.environ.get("MESTRE_DEMO_UPDATE"):
+            state["update"] = {"version": "9.9.9", "url": "", "asset": None}
+            _draw_update_btn()
         show_tab(os.environ.get("MESTRE_DEMO_TAB", "◆ Pedras"))
         if state["tab"] == "◆ Pedras" and state["ranked"]:
             show_attrs(state["ranked"][0]["capture_index"])
