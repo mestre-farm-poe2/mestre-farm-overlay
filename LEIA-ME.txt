@@ -1,0 +1,28 @@
+MESTRE FARM OVERLAY v1.14 - Path of Exile 2
+==========================================
+
+COMO ABRIR
+- Extraia a pasta inteira e abra o MestreFarm.exe (nao precisa instalar Python).
+- Se o Windows mostrar o SmartScreen: Mais informacoes -> Executar mesmo assim.
+- Copiar so o .exe sozinho nao funciona: ele precisa das pastas app e runtime.
+
+COMO USAR
+- Clique no icone pequeno sobre o jogo para abrir a telinha (arraste para mover).
+- Escolha o tipo de farm nos chips (Moedas, Itens raros, Unicos, Ritual, Fenda, +).
+- Ctrl+C em cada pedra da bag: ela preenche uma das 10 bolinhas, ja ordenada
+  da melhor para a pior, com nota e cor.
+- Ctrl+C nas tablets: ele ordena as melhores e indica em qual pedra cada uma vai.
+- Mouse sobre a bolinha: parametros. Clique: motivos e cuidados.
+- Limpar / recomecar: zera para a proxima leva (pode recopiar as mesmas pedras).
+- Fechar: botao X no canto da telinha ou clique direito no icone -> Sair.
+
+ATUALIZACOES
+- Botao de seta circular no canto da telinha: verifica versao nova no GitHub
+  (github.com/mestre-farm-poe2/mestre-farm-overlay).
+- Quando sair versao nova, aparece selo no icone e o botao vira "seta vX.Y.Z":
+  um clique baixa, aplica (com backup) e reinicia o programa.
+
+SEGURANCA
+- Nao le memoria do jogo, nao modifica o cliente e nao automatiza o personagem.
+- So le a area de transferencia quando voce copia pedra/tablet com Ctrl+C
+  (pausavel em Opcoes) e consulta o GitHub para atualizacoes.

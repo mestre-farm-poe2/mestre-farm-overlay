@@ -1,0 +1,388 @@
+# -*- coding: utf-8 -*-
+from mestre_farm_overlay import analyze_item, analyze_combo, OBJECTIVES
+
+WAYSTONE_EN = """Item Class: Waystones
+Rarity: Rare
+Abandoned Bearings
+Waystone (Tier 15)
+--------
+Monster Level: 79
+Revives Available: 0 (augmented)
+Item Rarity: +37% (augmented)
+Pack Size: +9% (augmented)
+Monster Rarity: +23% (augmented)
+Monster Effectiveness: +44% (augmented)
+Waystone Drop Chance: +125% (augmented)
+--------
+Item Level: 80
+--------
+25% more Monster Life
+Monsters have 98% increased Stun Buildup
+Monsters have 111% increased Elemental Ailment Application
+Players have 25% less Cooldown Recovery Rate
+Monsters deal 30% extra Fire Damage
+Monsters are Armoured
+--------
+Can be used in a Map Device, allowing you to enter a Map. Waystones can only be used once.
+--------
+Corrupted
+"""
+
+WAYSTONE_DANGER = """Item Class: Waystones
+Rarity: Rare
+Bad Route
+Waystone (Tier 15)
+--------
+Revives Available: 0
+Item Rarity: +20%
+Monster Effectiveness: +30%
+Waystone Drop Chance: +90%
+--------
+Item Level: 80
+--------
+-10% to all maximum Resistances
+Monsters Penetrate 12% Elemental Resistances
+Players are Cursed with Elemental Weakness
+Monsters have 400% increased Critical Hit Chance
+Monsters deal 25% extra Chaos Damage
+Monsters are faster
+"""
+
+TABLET_EN = """Item Class: Tablets
+Rarity: Rare
+Irradiated Tablet
+--------
+Adds an Irradiated effect to a Map
+10 uses remaining
+--------
+Item Level: 79
+--------
+Monsters have 14% increased Effectiveness
+Map has 32% increased number of Rare Monsters
+18% increased Monster Rarity
+Map has 1 additional Random Modifier
+--------
+Can be used in a personal Map Device to add modifiers to a Map.
+"""
+
+TABLET_PT = """Classe do Item: Tábuas
+Raridade: Raro
+Tábua Irradiada
+--------
+10 usos restantes
+--------
+Nível do Item: 79
+--------
+Monstros têm 12% de Efetividade aumentada
+Mapa tem 30% de número aumentado de Monstros Raros
+10% de Raridade de Itens aumentada
+Mapa tem 1 Modificador Aleatório Adicional
+"""
+
+WAYSTONE_PT = """Classe do Item: Pedras-Guia
+Raridade: Raro
+Rota Desolada
+Pedra-Guia (Nível 15)
+--------
+Revives Disponíveis: 1
+Raridade de Itens: +30%
+Tamanho do Grupo: +15%
+Raridade dos Monstros: +35%
+Efetividade dos Monstros: +28%
+Chance de Pedra-Guia: +100%
+--------
+Nível do Item: 80
+--------
+Monstros têm mais Vida
+Monstros são Blindados
+Monstros têm mais Precisão
+Jogadores têm menos Recuperação de Recarga
+Monstros resistem a Atordoamento
+"""
+
+
+def main():
+    stone = analyze_item(WAYSTONE_EN, OBJECTIVES[1], "Normal")
+    print("WAYSTONE_EN", stone["score"], stone["verdict"], stone["mods"], stone["slots"], stone["warnings"])
+    assert stone["kind"] == "waystone" and stone["tier"] == 15 and stone["slots"] == 3
+    assert stone["score"] >= 60
+
+    danger = analyze_item(WAYSTONE_DANGER, OBJECTIVES[0], "Normal")
+    print("DANGER", danger["score"], danger["verdict"], danger["warnings"])
+    assert "NÃO RODAR" in danger["verdict"]
+
+    tablet = analyze_item(TABLET_EN, OBJECTIVES[1], "Normal")
+    print("TABLET_EN", tablet["score"], tablet["verdict"], tablet["reasons"])
+    assert tablet["kind"] == "tablet" and tablet["tablet_key"] == "irradiated"
+    assert tablet["score"] >= 80
+
+    tablet_pt = analyze_item(TABLET_PT, OBJECTIVES[0], "Normal")
+    print("TABLET_PT", tablet_pt["score"], tablet_pt["verdict"], tablet_pt["reasons"])
+    assert tablet_pt["kind"] == "tablet" and tablet_pt["score"] >= 75
+
+    stone_pt = analyze_item(WAYSTONE_PT, OBJECTIVES[0], "Normal")
+    print("WAYSTONE_PT", stone_pt["score"], stone_pt["verdict"], stone_pt["tier"], stone_pt["slots"])
+    assert stone_pt["kind"] == "waystone" and stone_pt["tier"] == 15
+
+    combo = analyze_combo([stone, tablet, tablet, tablet], OBJECTIVES[1])
+    print("COMBO", combo["score"], combo["verdict"], combo["notes"])
+    assert combo and combo["score"] >= 70
+
+    empty = analyze_item("", OBJECTIVES[0], "Normal")
+    assert empty["score"] == 0
+    print("TODOS OS TESTES PASSARAM")
+
+
+if __name__ == "__main__":
+    main()
+
+# --- v1.1: novos objetivos ---
+RITUAL_TABLET = """Item Class: Tablets
+Rarity: Rare
+Ritual Tablet
+--------
+Adds Ritual Altars to a Map
+10 uses remaining
+--------
+Item Level: 79
+--------
+18% increased Tribute from Monsters Sacrificed at Ritual Altars
+35% increased chance for Omens
+Map has 30% increased number of Rare Monsters
+"""
+_ritual = analyze_item(RITUAL_TABLET, OBJECTIVES[5], "Normal")
+_irradiated = analyze_item(TABLET_EN, OBJECTIVES[5], "Normal")
+print("RITUAL p/ UNICOS", _ritual["score"], _ritual["reasons"])
+print("IRRADIADA p/ UNICOS", _irradiated["score"], _irradiated["warnings"])
+assert _ritual["tablet_key"] == "ritual" and _ritual["score"] > _irradiated["score"]
+for _obj in OBJECTIVES:
+    _r = analyze_item(WAYSTONE_EN, _obj, "Normal")
+    assert 0 <= _r["score"] <= 100, _obj
+print("NOVOS OBJETIVOS OK:", len(OBJECTIVES))
+
+# --- v1.2: receita + arquetipo ---
+from mestre_farm_overlay import receita_texto, ARCHETYPES
+for _obj in OBJECTIVES:
+    assert "RECEITA IDEAL" in receita_texto(_obj)
+_es = analyze_item(WAYSTONE_DANGER, OBJECTIVES[0], "Normal", "ES / Inoculação do Caos")
+print("ARQUETIPOS OK", ARCHETYPES)
+print("RECEITA UNICOS:", receita_texto(OBJECTIVES[5]).splitlines()[2])
+
+# --- v1.3: ranking em lote ---
+from mestre_farm_overlay import ranking_texto
+_lote = [analyze_item(TABLET_EN, OBJECTIVES[1], "Normal"),
+         analyze_item(RITUAL_TABLET, OBJECTIVES[1], "Normal"),
+         analyze_item(WAYSTONE_EN, OBJECTIVES[1], "Normal"),
+         analyze_item(WAYSTONE_DANGER, OBJECTIVES[1], "Normal")]
+_rank = ranking_texto(_lote, 1, OBJECTIVES[1])
+print(_rank)
+assert "★ 1." in _rank and "corte" in _rank
+print("RANKING OK")
+
+# --- v1.4: medias do farm ---
+from datetime import datetime, timedelta
+from mestre_farm_overlay import farm_stats, stats_texto
+_now = datetime(2026, 12, 29, 20, 0)
+_entries = [
+    {"divine": 2, "exalted": 30, "chaos": 60, "minutes": 30, "objective": OBJECTIVES[0],
+     "combo_score": 80, "when": (_now - timedelta(minutes=20)).isoformat()},
+    {"divine": 1, "exalted": 10, "chaos": 20, "minutes": 30, "objective": OBJECTIVES[1],
+     "combo_score": 70, "when": (_now - timedelta(hours=3)).isoformat()},
+]
+_st = farm_stats(_entries, "Por hora (tudo)", _now)
+assert _st["maps"] == 2 and abs(_st["divine_per_hour"] - 3.0) < 0.01, _st
+assert farm_stats(_entries, "Última hora", _now)["maps"] == 1
+print(stats_texto(_entries, "Por hora (tudo)", _now))
+print("MEDIAS OK")
+
+# --- v1.5: as 8 ideias ---
+from mestre_farm_overlay import price_hint, compare_texto, queue_texto, summary_texto
+_tab = analyze_item(TABLET_EN, OBJECTIVES[1], "Normal")
+assert "PREÇO" in price_hint(_tab)
+_cmp = compare_texto(analyze_item(WAYSTONE_DANGER, OBJECTIVES[0], "Normal"),
+                     analyze_item(WAYSTONE_EN, OBJECTIVES[0], "Normal"))
+assert "Vencedora" in _cmp
+_fila = queue_texto(_lote, OBJECTIVES[1])
+assert "FILA DA NOITE" in _fila and "combinação" in _fila
+_resumo = summary_texto(_entries, "Por hora (tudo)", OBJECTIVES[0], 5)
+assert "RESUMO DA SESSÃO" in _resumo and "faltam" in _resumo
+print(_fila)
+print("8 IDEIAS OK")
+
+# --- v1.8: captura automatica de pedras por Ctrl+C ---
+from mestre_farm_overlay import StoneCapture, is_waystone_text, capture_ranking_texto
+assert is_waystone_text(WAYSTONE_EN) and is_waystone_text(WAYSTONE_PT)
+assert not is_waystone_text(TABLET_EN) and not is_waystone_text("texto qualquer waystone tier 15")
+_cap = StoneCapture(5)
+assert _cap.add(TABLET_EN) == "ignored" and _cap.count == 0
+assert _cap.add(WAYSTONE_EN) == "added" and _cap.count == 1
+assert _cap.add(WAYSTONE_EN) == "duplicate" and _cap.count == 1
+_cap.paused = True
+assert _cap.add(WAYSTONE_PT) == "paused" and _cap.count == 1
+_cap.paused = False
+for _i in range(3):
+    assert _cap.add(WAYSTONE_PT.replace("Rota Desolada", f"Rota {_i}")) == "added"
+assert _cap.add(WAYSTONE_DANGER) == "complete" and _cap.count == 5 and _cap.complete
+assert _cap.add(WAYSTONE_PT.replace("Rota Desolada", "Extra")) == "full"
+_items = [analyze_item(r, OBJECTIVES[0], "Normal") for r in _cap.raws]
+for _it, _r in zip(_items, _cap.raws):
+    _it["raw"] = _r
+_rank_cap = capture_ranking_texto(_items, OBJECTIVES[0])
+assert "★ MELHOR" in _rank_cap and "Ordem de captura" in _rank_cap
+_cap.clear(); assert _cap.count == 0 and not _cap.complete
+print("CAPTURA AUTOMATICA OK")
+
+# --- v1.8 consenso: 10 bolinhas, nivel romano e tooltip em portugues ---
+from mestre_farm_overlay import stone_attributes, tooltip_line, roman
+assert roman(15) == "XV" and roman(14) == "XIV" and roman(10) == "X"
+_info = stone_attributes(WAYSTONE_EN)
+assert _info["tier"] == 15 and _info["roman"] == "XV" and _info["name"] == "Abandoned Bearings"
+assert tooltip_line("Monster Level: 79") == "Nível dos Monstros: 79"
+assert tooltip_line("Item Rarity: +30% (augmented)") == "Raridade de Itens: +30%"
+assert tooltip_line("Corrupted") == "Corrompido"
+_cap10 = StoneCapture()
+assert _cap10.target == 10
+_cap10.set_target(20)
+assert _cap10.target == 10  # teto de 10 espacos
+print("10 BOLINHAS + TOOLTIP OK")
+
+# --- v1.9: ranking por objetivo, de cima pra baixo, com cores ---
+from mestre_farm_overlay import rank_stones, score_color, SCORE_COLORS
+assert score_color(85)[0] == "verde" and score_color(60)[0] == "amarelo"
+assert score_color(30)[0] == "vermelho"
+assert score_color(90, "NÃO RODAR / MUITO PERIGOSA")[0] == "vermelho"
+_raws = [WAYSTONE_DANGER, WAYSTONE_PT, WAYSTONE_EN]
+for _obj in OBJECTIVES:
+    _ranked = rank_stones(_raws, _obj, "Normal")
+    assert [i["position"] for i in _ranked] == [1, 2, 3], _obj
+    assert _ranked[0]["score"] >= _ranked[1]["score"] >= _ranked[2]["score"], _obj
+    assert all(i["color"] == SCORE_COLORS[i["color_name"]] for i in _ranked), _obj
+    assert sorted(i["capture_index"] for i in _ranked) == [0, 1, 2], _obj
+_ranked_moedas = rank_stones(_raws, OBJECTIVES[0], "Normal")
+assert _ranked_moedas[-1]["capture_index"] == 0  # perigosa por ultimo
+assert _ranked_moedas[-1]["color_name"] == "vermelho"
+# trocar o objetivo muda notas/ordem sem recopiar: pedra de drop alto sobe em sustentar
+_drop_alto = WAYSTONE_PT.replace("Chance de Pedra-Guia: +100%", "Chance de Pedra-Guia: +140%") \
+    .replace("Raridade de Itens: +30%", "Raridade de Itens: +5%")
+_raridade_alta = WAYSTONE_PT.replace("Rota Desolada", "Rota Rica") \
+    .replace("Raridade de Itens: +30%", "Raridade de Itens: +45%") \
+    .replace("Chance de Pedra-Guia: +100%", "Chance de Pedra-Guia: +20%")
+_par = [_drop_alto, _raridade_alta]
+_top_moedas = rank_stones(_par, OBJECTIVES[0], "Normal")[0]["capture_index"]
+_top_sustentar = rank_stones(_par, OBJECTIVES[3], "Normal")[0]["capture_index"]
+print("RANKING v1.9 moedas top:", _top_moedas, "| sustentar top:", _top_sustentar)
+assert _top_moedas == 1 and _top_sustentar == 0
+print("RANKING POR OBJETIVO + CORES OK")
+
+# --- v1.9 adicional: tablets ate 10, ranking e alocacao nas pedras ---
+from mestre_farm_overlay import is_tablet_text, rank_tablets
+assert is_tablet_text(TABLET_EN) and is_tablet_text(TABLET_PT)
+assert not is_tablet_text(WAYSTONE_EN)
+_cap_tab = StoneCapture(10, kind="tablet")
+assert _cap_tab.add(WAYSTONE_EN) == "ignored" and _cap_tab.count == 0
+assert _cap_tab.add(TABLET_EN) == "added"
+assert _cap_tab.add(TABLET_EN) == "duplicate"
+_pedras = rank_stones([WAYSTONE_EN, WAYSTONE_PT], OBJECTIVES[0], "Normal")
+_tabs = rank_tablets([RITUAL_TABLET, TABLET_EN], OBJECTIVES[0], "Normal", _pedras)
+assert [t["position"] for t in _tabs] == [1, 2]
+assert _tabs[0]["combo_score"] >= _tabs[1]["combo_score"]
+assert _tabs[0]["assigned_stone_position"] == 1 and _tabs[0]["assigned_stone_name"]
+# objetivo Ritual/unicos: tablet de Ritual sobe
+_tabs_ritual = rank_tablets([TABLET_EN, RITUAL_TABLET], OBJECTIVES[5], "Normal", _pedras)
+assert _tabs_ritual[0]["tablet_key"] == "ritual", _tabs_ritual[0]["title"]
+# sem pedras: ordena pela nota e nao aloca
+_tabs_sem_pedra = rank_tablets([RITUAL_TABLET, TABLET_EN], OBJECTIVES[0], "Normal", [])
+assert _tabs_sem_pedra[0]["assigned_stone_position"] is None
+print("TABLETS RANKING + ALOCACAO OK",
+      [(t["title"], t["score"], t["combo_score"], t["assigned_stone_position"]) for t in _tabs])
+
+# --- v1.10: Layout C verde aprovado por Rafael ---
+from mestre_farm_overlay import THEMES, DEFAULT_THEME, LAYOUT
+assert LAYOUT == "C"
+assert DEFAULT_THEME == "preto_amarelo" and DEFAULT_THEME in THEMES
+assert "preto_amarelo" in THEMES
+_theme = THEMES[DEFAULT_THEME]
+assert all(v.startswith("#") and len(v) == 7 for k, v in _theme.items() if k != "label")
+# referencia preto/amarelo: fundo escuro e destaque amarelo (R,G altos, B baixo)
+_r, _g, _b = (int(_theme["bg"][i:i + 2], 16) for i in (1, 3, 5))
+assert max(_r, _g, _b) < 40, _theme["bg"]
+for _k in ("accent", "tab_active"):
+    _r, _g, _b = (int(_theme[_k][i:i + 2], 16) for i in (1, 3, 5))
+    assert _r > 200 and _g > 150 and _b < 80, (_k, _theme[_k])
+print("LAYOUT PRETO AMARELO OK", list(THEMES))
+
+# --- v1.12: Limpar/recomecar permite recopiar as MESMAS pedras/tablets ---
+from mestre_farm_overlay import ClipboardGate
+_cap_re = StoneCapture(10)
+assert _cap_re.add(WAYSTONE_EN) == "added"
+assert _cap_re.add(WAYSTONE_EN) == "duplicate"
+_cap_re.clear()
+assert _cap_re.count == 0
+assert _cap_re.add(WAYSTONE_EN) == "added" and _cap_re.count == 1
+_cap_tab_re = StoneCapture(10, kind="tablet")
+assert _cap_tab_re.add(TABLET_EN) == "added"
+_cap_tab_re.clear()
+assert _cap_tab_re.add(TABLET_EN) == "added" and _cap_tab_re.count == 1
+# Gate: mesmo texto, sequencia nova (Ctrl+C de novo) = copia nova.
+_gate = ClipboardGate()
+_gate.reset(WAYSTONE_EN, 100)          # foto ao abrir/limpar
+assert not _gate.is_new_copy(WAYSTONE_EN, 100)   # nada copiado de novo
+assert _gate.is_new_copy(WAYSTONE_EN, 101)       # recopiei a mesma pedra
+assert not _gate.is_new_copy(WAYSTONE_EN, 101)
+_gate.reset(WAYSTONE_EN, 101)          # Limpar com a pedra ainda copiada
+assert not _gate.is_new_copy(WAYSTONE_EN, 101)   # nao entra sozinha
+assert _gate.is_new_copy(WAYSTONE_EN, 102)       # Ctrl+C nela de novo entra
+assert _gate.is_new_copy(WAYSTONE_PT, 103)       # outra pedra tambem
+# Sem sequencia (fora do Windows): compara texto.
+_gate2 = ClipboardGate()
+_gate2.reset(WAYSTONE_EN)
+assert not _gate2.is_new_copy(WAYSTONE_EN)
+assert _gate2.is_new_copy(WAYSTONE_PT)
+print("LIMPAR -> RECOPIAR MESMA PEDRA/TABLET OK")
+
+# --- v1.13: atualizacoes via GitHub Releases ---
+import os as _os, tempfile as _tf, zipfile as _zf
+from mestre_farm_overlay import (APP_VERSION, parse_version, is_newer_version,
+                                pick_update_asset, release_update_info,
+                                check_for_update, apply_update_zip)
+assert parse_version("v1.13.0") == (1, 13, 0)
+assert parse_version("1.9") == (1, 9, 0)
+assert is_newer_version("v1.15.0") and not is_newer_version(APP_VERSION)
+assert not is_newer_version("v1.12.9") and not is_newer_version("lixo")
+_rel = {"tag_name": "v9.9.9", "body": "novidades", "assets": [
+    {"name": "completo.zip", "browser_download_url": "https://x/completo.zip"},
+    {"name": "mestre-farm-overlay-v9-9-atualizacao.zip",
+     "browser_download_url": "https://x/atualizacao.zip"}]}
+_info = release_update_info(_rel)
+assert _info["version"] == "9.9.9" and _info["download_url"].endswith("atualizacao.zip")
+assert release_update_info({"tag_name": "v" + APP_VERSION, "assets": _rel["assets"]}) is None
+assert release_update_info({"tag_name": "v9.9.9", "assets": []}) is None
+assert check_for_update(fetch=lambda: _rel)["version"] == "9.9.9"
+def _boom():
+    raise RuntimeError("sem rede")
+assert check_for_update(fetch=_boom) is None
+with _tf.TemporaryDirectory() as _d:
+    _target = _os.path.join(_d, "mestre_farm_overlay.py")
+    open(_target, "w").write("# Mestre Farm antigo\n")
+    _zip = _os.path.join(_d, "upd.zip")
+    with _zf.ZipFile(_zip, "w") as _z:
+        _z.writestr("MestreFarm/app/mestre_farm_overlay.py", "# Mestre Farm novo\n")
+    _bak = apply_update_zip(_zip, _target)
+    assert open(_target).read() == "# Mestre Farm novo\n"
+    assert open(_bak).read() == "# Mestre Farm antigo\n"
+    _bad = _os.path.join(_d, "bad.zip")
+    with _zf.ZipFile(_bad, "w") as _z:
+        _z.writestr("outra-coisa.txt", "oi")
+    try:
+        apply_update_zip(_bad, _target)
+        raise AssertionError("zip invalido deveria falhar")
+    except ValueError:
+        pass
+print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
+
+# --- v1.14: icone final XV em destaque ---
+from mestre_farm_overlay import ICON_PNG_B64
+import base64 as _b64
+assert APP_VERSION == "1.14.0"
+assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
+print("ICONE FINAL XV OK")

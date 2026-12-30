@@ -1,0 +1,2419 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Mestre Farm Overlay v1.14 - Path of Exile 2
+Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
+
+Seguranca da conta:
+- Nao le memoria do jogo, nao modifica o cliente e nao automatiza o personagem.
+- Observa a area de transferencia so para registrar pedra-guia copiada com
+  Ctrl+C (captura automatica, pausavel no menu Opcoes); F9 continua manual.
+- Uso: clique no icone, copie cada pedra da bag com Ctrl+C e ela preenche
+  uma das 10 bolinhas; passe o mouse na bolinha para ver os atributos.
+"""
+import json
+import time
+import os
+import re
+import sys
+import unicodedata
+from datetime import datetime, timedelta
+
+META_DATE = "29/12/2026"
+# No .exe (PyInstaller), __file__ aponta para a pasta temporaria de extracao;
+# logs/configuracoes devem ficar ao lado do executavel.
+if getattr(sys, "frozen", False):
+    APP_DIR = os.path.dirname(os.path.abspath(sys.executable))
+else:
+    APP_DIR = os.path.dirname(os.path.abspath(__file__))
+    # Pacote .exe v1.6: script em app\, dados ao lado do MestreFarm.exe.
+    if os.path.basename(APP_DIR) == "app" and os.path.isdir(
+            os.path.join(os.path.dirname(APP_DIR), "runtime")):
+        APP_DIR = os.path.dirname(APP_DIR)
+LOG_PATH = os.path.join(APP_DIR, "farm_log.json")
+
+OBJECTIVES = [
+    "Moedas (Divine/Chaos/Exalted)",
+    "Tablets para vender",
+    "XP / subir nível",
+    "Sustentar pedras-guia",
+    "Itens raros para vender",
+    "Únicos raros (Headhunter/Mageblood)",
+    "Altares do Ritual (tributo/omens)",
+    "Fenda (Breach)",
+    "Abismo (Abyss)",
+    "Delírio",
+]
+PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
+PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
+ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
+SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
+APP_VERSION = "1.14.0"
+GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
+GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
+
+# Layout C verde, aprovado por Rafael: 10 bolinhas grandes de pedras
+# (melhor -> pior, esq. p/ dir., cima p/ baixo) e tablets embaixo,
+# ordenadas com a pedra indicada. Paleta verde escura da foto aprovada.
+# Referência visual do Rafael: painel lateral compacto preto, detalhes
+# amarelos, chips coloridos, linhas limpas e abas embaixo.
+THEMES = {
+    "preto_amarelo": {"label": "Preto e amarelo", "bg": "#0b0d10", "panel": "#12151a",
+        "panel2": "#171b21", "bar": "#0b0d10", "btn": "#1c2129", "btn_active": "#262d38",
+        "tab_bg": "#0b0d10", "tab_active": "#f5b921", "border": "#2a3038",
+        "accent": "#f5b921", "accent_light": "#ffd35c", "cream": "#f4f6f8",
+        "muted": "#9aa3ad", "tip": "#0b0d10", "row_sel": "#1c2129",
+        "score_fg": "#14100a", "ball": "#14181e"},
+    "verde": {"label": "Verde (Layout C)", "bg": "#03130a", "panel": "#07220f",
+        "panel2": "#0a2f18", "bar": "#06240f", "btn": "#0a2f18", "btn_active": "#14532d",
+        "tab_bg": "#06240f", "tab_active": "#1e9e4f", "border": "#2e7d46",
+        "accent": "#63e38b", "accent_light": "#a9f2bc", "cream": "#eaffef",
+        "muted": "#8fc79c", "tip": "#02100a", "row_sel": "#0f3d20",
+        "score_fg": "#06150c", "ball": "#0a2a16"},
+}
+DEFAULT_THEME = "preto_amarelo"
+CHIP_COLORS = ["#f5b921", "#e5484d", "#30a46c", "#3e8ef7", "#8e6cc8"]
+LAYOUT = "C"  # grade de bolinhas + tablets embaixo, aprovado por Rafael
+
+
+
+def norm(text):
+    text = unicodedata.normalize("NFKD", text or "")
+    text = "".join(c for c in text if not unicodedata.combining(c))
+    return text.lower()
+
+
+def clamp(v, lo=0, hi=100):
+    return max(lo, min(hi, v))
+
+
+def first_number(patterns, text):
+    for pat in patterns:
+        m = re.search(pat, text, re.I)
+        if m:
+            try:
+                return float(m.group(1).replace(",", "."))
+            except Exception:
+                pass
+    return None
+
+
+def prop_value(text_n, names):
+    """Le linhas tipo 'Item Rarity: +37%' / 'Raridade de Itens: +37%'."""
+    for name in names:
+        m = re.search(re.escape(name) + r"\s*:\s*\+?(-?\d+(?:[.,]\d+)?)\s*%", text_n)
+        if m:
+            return float(m.group(1).replace(",", "."))
+    return 0.0
+
+
+def count_mod_lines(raw):
+    parts = re.split(r"-{4,}", raw)
+    # Em texto copiado, os mods ficam depois das propriedades/nivel do item.
+    candidates = []
+    for part in parts[1:]:
+        for line in part.strip().splitlines():
+            s = line.strip()
+            sn = norm(s)
+            if not s:
+                continue
+            if any(x in sn for x in [
+                "item level", "nivel do item", "can be used", "pode ser usado",
+                "corrupted", "corrompido", "uses remaining", "usos restantes",
+                "adds ", "adiciona ", "map device", "dispositivo de mapa",
+                "rarity:", "raridade:", "item class", "classe do item",
+                "monster level", "nivel dos monstros", "revives available",
+                "revives disponiveis", "item rarity:", "pack size:",
+                "monster rarity:", "monster effectiveness:", "waystone drop chance:",
+                "raridade de itens:", "tamanho do grupo:", "raridade dos monstros:",
+                "efetividade dos monstros:", "chance de pedra-guia:",
+            ]):
+                continue
+            candidates.append(s)
+    # Remove nome/base repetidos no inicio quando nao ha separadores suficientes.
+    return candidates
+
+
+DANGER_PATTERNS = [
+    (r"maximum resistance|resistencia maxima|resistencias maximas", 18, "baixa sua resistencia maxima (perigoso)"),
+    (r"penetrate.*resistance|penetra.*resistencia", 15, "monstros penetram resistencia (perigoso)"),
+    (r"elemental weakness|fraqueza elemental", 14, "maldição Fraqueza Elemental (perigoso)"),
+    (r"critical|critico|critica", 10, "critico dos monstros aumentado"),
+    (r"extra .*damage|dano extra|additional .*damage", 6, "dano extra dos monstros"),
+    (r"monsters deal .*more damage|more monster damage|monstros causam .*mais dano|dano dos monstros aumentado", 9, "monstros causam mais dano"),
+    (r"attack, cast and movement speed|velocidade de ataque.*conjuracao.*movimento|monsters are faster|monstros.*mais rapidos", 11, "monstros mais rapidos"),
+    (r"shocked ground|chao chocado|solo chocado", 8, "chao chocado aumenta dano recebido"),
+    (r"temporal chains|correntes temporais", 8, "Correntes Temporais deixa voce lento"),
+    (r"less recovery|menos recuperacao|reduced recovery|recuperacao reduzida", 8, "recuperacao de vida/ES reduzida"),
+    (r"cannot regenerate|nao pode regenerar|no regeneration", 12, "sem regeneracao"),
+    (r"less cooldown|menos recuperacao de recarga|cooldown recovery", 3, "recarga das habilidades mais lenta"),
+    (r"monster life|vida dos monstros|more life|mais vida", 3, "monstros com mais vida (mapa mais lento)"),
+    (r"chaos damage|dano de caos", 6, "dano de caos no mapa: confira sua resistencia a caos"),
+]
+
+TABLET_TYPES = [
+    ("irradiated", "Irradiada", ["irradiated", "irradiada", "irradiado"]),
+    ("breach", "Fenda (Breach)", ["breach", "fenda"]),
+    ("abyss", "Abissal (Abyss)", ["abyss", "abissal", "abismo"]),
+    ("delirium", "Delírio", ["delirium", "delirio"]),
+    ("ritual", "Ritual", ["ritual"]),
+    ("expedition", "Expedição", ["expedition", "expedicao"]),
+    ("overseer", "Supervisor (Overseer)", ["overseer", "supervisor"]),
+    ("temple", "Templo", ["temple", "templo"]),
+]
+
+GOOD_TABLET_PATTERNS = [
+    (r"additional random modifier|modificador aleatorio adicional|modificadores aleatorios adicionais", 22, "modificador aleatorio adicional (top)"),
+    (r"effectiveness|efetividade", 16, "efetividade dos monstros"),
+    (r"rare monsters|monstros raros", 15, "mais monstros raros"),
+    (r"monster rarity|raridade dos monstros", 13, "raridade dos monstros"),
+    (r"rarity of items|item rarity|raridade de itens|raridade dos itens", 13, "raridade de itens"),
+    (r"pack size|tamanho do grupo|tamanho de grupo", 10, "tamanho de grupo/densidade"),
+    (r"magic monsters|monstros magicos", 9, "mais monstros magicos"),
+    (r"rogue exile|exilado renegado", 10, "Exilado Renegado adicional"),
+    (r"waystones found|pedras-guia encontradas|quantidade de pedras", 8, "mais pedras-guia"),
+    (r"hiveblood|wombgift|sangue da colmeia|dadiva", 10, "recompensa de Fenda aumentada"),
+    (r"tribute|tributo", 10, "mais tributo no Ritual"),
+    (r"omens|pressagios", 10, "mais chance de omens"),
+    (r"reroll.*favour|rerrolar.*favor|additional reroll|rerrolagens adicionais", 14, "mais rerrolagens no Ritual"),
+    (r"reduced.*reroll|rerrolar.*custo reduzido|defer|adiar.*favor", 10, "rerrolar/adiar mais barato no Ritual"),
+    (r"freedom of faith|liberdade da fe", 18, "Freedom of Faith: dobra rerrolagens do Ritual"),
+    (r"additional.*altar|altar adicional|altares adicionais", 12, "altar adicional"),
+    (r"simulacrum|fragmentos do simulacro", 10, "fragmentos de Delirio aumentados"),
+    (r"verisium", 8, "Verisium aumentado"),
+    (r"additional abyss|abismos adicionais|quatro abismos|four additional", 14, "abismos adicionais"),
+    (r"experience|experiencia", 6, "experiencia aumentada"),
+    (r"rare chests|baus raros", 6, "baus raros adicionais"),
+]
+
+
+def detect_kind(raw):
+    n = norm(raw)
+    if "tablet" in n or "tabua" in n or "precursor" in n or "uses remaining" in n or "usos restantes" in n:
+        return "tablet"
+    if "waystone" in n or "pedra-guia" in n or "pedra guia" in n:
+        return "waystone"
+    return "unknown"
+
+
+def tablet_type(raw):
+    n = norm(raw)
+    # O nome/base costuma vir nas primeiras linhas; procura nelas primeiro.
+    head = "\n".join(n.splitlines()[:8])
+    for key, label, words in TABLET_TYPES:
+        if any(w in head for w in words):
+            return key, label
+    for key, label, words in TABLET_TYPES:
+        if any(w in n for w in words):
+            return key, label
+    return "unknown", "Tablet"
+
+
+def parse_item_name(raw):
+    lines = [ln.strip() for ln in (raw or "").splitlines() if ln.strip()]
+    skip = ("item class:", "classe do item:", "rarity:", "raridade:")
+    body = [ln for ln in lines if not norm(ln).startswith(skip)]
+    return body[0] if body else "Item sem nome"
+
+
+def verdict_for(score, danger=0):
+    if danger >= 28:
+        return "NÃO RODAR / MUITO PERIGOSA"
+    if score >= 78:
+        return "RODAR"
+    if score >= 62:
+        return "RODAR COM CUIDADO"
+    if score >= 45:
+        return "FRACA — GUARDAR/RERROLAR"
+    return "NÃO RODAR — VENDER/RERROLAR"
+
+
+def analyze_waystone(raw, objective, profile, archetype="Genérico"):
+    n = norm(raw)
+    tier = first_number([r"tier\s*(\d+)", r"nivel\s*(\d+)\s*\)", r"pedra-guia\s*\(?(\d+)"], n)
+    tier = int(tier) if tier else 0
+    revives = first_number([r"revives available:\s*(\d+)", r"revives disponiveis:\s*(\d+)", r"ressurreicoes disponiveis:\s*(\d+)"], n)
+    item_rarity = prop_value(n, ["item rarity", "raridade de itens", "raridade dos itens"])
+    pack = prop_value(n, ["pack size", "tamanho do grupo", "tamanho de grupo"])
+    monster_rarity = prop_value(n, ["monster rarity", "raridade dos monstros"])
+    effectiveness = prop_value(n, ["monster effectiveness", "efetividade dos monstros"])
+    waystone_drop = prop_value(n, ["waystone drop chance", "chance de pedra-guia", "chance de cair pedra-guia", "chance de pedras-guia"])
+    mods = count_mod_lines(raw)
+    mod_count = len(mods)
+    # Se o texto veio sem separadores, estima pelos revives quando possivel.
+    if mod_count == 0 and revives is not None:
+        mod_count = max(0, 6 - int(revives))
+    slots = 3 if mod_count >= 6 else (2 if mod_count >= 3 else 1)
+
+    reasons, warnings = [], []
+    score = 0.0
+    if tier >= 15:
+        score += 24; reasons.append(f"pedra tier {tier} (endgame)")
+    elif tier >= 13:
+        score += 18; reasons.append(f"pedra tier {tier}")
+    elif tier >= 11:
+        score += 12; reasons.append(f"pedra tier {tier} (ainda subindo)")
+    elif tier:
+        score += 6; warnings.append(f"tier {tier} baixo para farm de moeda")
+    else:
+        warnings.append("nao consegui ler o tier; copie com Ctrl+C sobre a pedra")
+
+    if mod_count >= 6:
+        score += 14; reasons.append("6+ mods: abre 3 tablets")
+        if profile.startswith("Cauteloso"):
+            score -= 12; warnings.append("perfil cauteloso: 6 mods costuma deixar 0 revive")
+        elif profile.startswith("Normal"):
+            score -= 5; warnings.append("6 mods: confira os revives antes de entrar")
+    elif mod_count == 5:
+        score += 12; reasons.append("5 mods: 2 tablets com algum revive (ponto seguro)")
+    elif mod_count >= 3:
+        score += 8; reasons.append(f"{mod_count} mods: abre 2 tablets")
+    elif mod_count:
+        score += 3; warnings.append("poucos mods: so 1 tablet e pouco bonus")
+
+    weights = {
+        OBJECTIVES[0]: dict(rarity=18, pack=10, mrarity=14, eff=10, drop=8),
+        OBJECTIVES[1]: dict(rarity=8, pack=8, mrarity=10, eff=14, drop=20),
+        OBJECTIVES[2]: dict(rarity=4, pack=18, mrarity=8, eff=12, drop=6),
+        OBJECTIVES[3]: dict(rarity=6, pack=8, mrarity=6, eff=8, drop=26),
+        OBJECTIVES[4]: dict(rarity=22, pack=10, mrarity=16, eff=10, drop=4),
+        OBJECTIVES[5]: dict(rarity=14, pack=16, mrarity=12, eff=8, drop=4),
+        OBJECTIVES[6]: dict(rarity=4, pack=22, mrarity=14, eff=8, drop=4),
+        OBJECTIVES[7]: dict(rarity=12, pack=20, mrarity=12, eff=10, drop=4),
+        OBJECTIVES[8]: dict(rarity=12, pack=16, mrarity=14, eff=10, drop=4),
+        OBJECTIVES[9]: dict(rarity=12, pack=20, mrarity=12, eff=10, drop=4),
+    }[objective]
+    score += weights["rarity"] * clamp(item_rarity / 45, 0, 1)
+    score += weights["pack"] * clamp(pack / 25, 0, 1)
+    score += weights["mrarity"] * clamp(monster_rarity / 55, 0, 1)
+    score += weights["eff"] * clamp(effectiveness / 40, 0, 1)
+    score += weights["drop"] * clamp(waystone_drop / 120, 0, 1)
+    if item_rarity >= 25: reasons.append(f"raridade de itens +{item_rarity:.0f}%")
+    if pack >= 12: reasons.append(f"tamanho de grupo +{pack:.0f}%")
+    if monster_rarity >= 25: reasons.append(f"raridade dos monstros +{monster_rarity:.0f}%")
+    if effectiveness >= 25: reasons.append(f"efetividade +{effectiveness:.0f}% (mais recompensa e mais perigo)")
+    if waystone_drop >= 90: reasons.append(f"chance de pedra-guia +{waystone_drop:.0f}%")
+    if objective == OBJECTIVES[3] and waystone_drop < 60:
+        warnings.append("para sustentar pedras, a chance de pedra-guia esta baixa")
+    if objective == OBJECTIVES[1] and waystone_drop < 80:
+        warnings.append("para farm de tablets, busque chance de pedra-guia mais alta")
+    if objective in (OBJECTIVES[4], OBJECTIVES[5]) and item_rarity < 20:
+        warnings.append("para item raro/unico, busque mais raridade de itens na pedra e no equipamento")
+    if objective == OBJECTIVES[6] and pack < 10:
+        warnings.append("para Ritual, tamanho de grupo baixo = menos monstros no circulo e menos tributo")
+    if objective in (OBJECTIVES[7], OBJECTIVES[9]) and pack < 10:
+        warnings.append("para esse farm, densidade/tamanho de grupo esta baixo")
+
+    danger = 0
+    for pat, pts, label in DANGER_PATTERNS:
+        if re.search(pat, n):
+            danger += pts
+            warnings.append(label)
+    if effectiveness >= 40:
+        danger += 4; warnings.append("efetividade muito alta: so rode se a build aguenta")
+    # Ajuste pelo tipo de personagem: o mesmo mod nao pesa igual para todo mundo.
+    arch_rules = [
+        ("ES / Inoculação do Caos", r"less recovery|menos recuperacao|reduced recovery|cannot regenerate|nao pode regenerar", 8,
+         "para ES/Inoculacao, recuperacao reduzida e bem mais perigosa"),
+        ("Corpo a corpo", r"shocked ground|chao chocado|monsters are faster|monstros.*mais rapidos", 6,
+         "corpo a corpo sofre mais com chao chocado/monstro rapido"),
+        ("Evasão", r"critical|critico|accuracy|precisao", 6,
+         "evasao sofre mais quando o monstro acerta/crita mais"),
+        ("Vida / Armadura", r"penetrate.*resistance|penetra.*resistencia|maximum resistance|resistencia maxima", 6,
+         "penetrar/baixar resistencia fura sua defesa principal"),
+    ]
+    for arch, pat, pts, label in arch_rules:
+        if archetype == arch and re.search(pat, n):
+            danger += pts; warnings.append(label)
+    score -= danger * (1.25 if profile.startswith("Cauteloso") else 1.0)
+    score = round(clamp(score))
+    return {
+        "kind": "waystone", "title": f"{parse_item_name(raw)} · Pedra-guia nível {tier or '?'}",
+        "score": score, "verdict": verdict_for(score, danger),
+        "reasons": reasons[:6], "warnings": warnings[:6],
+        "tier": tier, "mods": mod_count, "slots": slots, "revives": revives,
+        "props": dict(item_rarity=item_rarity, pack=pack, monster_rarity=monster_rarity,
+                      effectiveness=effectiveness, waystone_drop=waystone_drop),
+        "raw": raw,
+    }
+
+
+def analyze_tablet(raw, objective, profile):
+    n = norm(raw)
+    key, label = tablet_type(raw)
+    uses = first_number([r"(\d+)\s*uses remaining", r"(\d+)\s*usos restantes", r"usos restantes:\s*(\d+)"], n)
+    uses = int(uses) if uses is not None else 10
+    reasons, warnings = [], []
+    base_by_objective = {
+        OBJECTIVES[0]: dict(irradiated=18, breach=16, abyss=15, delirium=14, ritual=13, expedition=11, overseer=9, temple=11, unknown=8),
+        OBJECTIVES[1]: dict(irradiated=22, breach=10, abyss=11, delirium=12, ritual=12, expedition=10, overseer=8, temple=10, unknown=8),
+        OBJECTIVES[2]: dict(irradiated=16, breach=15, abyss=14, delirium=13, ritual=10, expedition=10, overseer=9, temple=10, unknown=8),
+        OBJECTIVES[3]: dict(irradiated=18, breach=12, abyss=12, delirium=11, ritual=11, expedition=10, overseer=9, temple=10, unknown=8),
+        OBJECTIVES[4]: dict(irradiated=18, breach=16, abyss=16, delirium=14, ritual=12, expedition=11, overseer=10, temple=11, unknown=8),
+        OBJECTIVES[5]: dict(irradiated=10, breach=9, abyss=9, delirium=9, ritual=24, expedition=8, overseer=8, temple=8, unknown=6),
+        OBJECTIVES[6]: dict(irradiated=12, breach=9, abyss=9, delirium=9, ritual=24, expedition=8, overseer=8, temple=8, unknown=6),
+        OBJECTIVES[7]: dict(irradiated=12, breach=24, abyss=10, delirium=10, ritual=8, expedition=8, overseer=8, temple=8, unknown=6),
+        OBJECTIVES[8]: dict(irradiated=12, breach=10, abyss=24, delirium=10, ritual=8, expedition=8, overseer=8, temple=8, unknown=6),
+        OBJECTIVES[9]: dict(irradiated=12, breach=10, abyss=10, delirium=24, ritual=8, expedition=8, overseer=8, temple=8, unknown=6),
+    }
+    score = float(base_by_objective[objective].get(key, 8))
+    reasons.append(f"tablet {label}")
+    if objective == OBJECTIVES[1] and key == "irradiated":
+        reasons.append("Irradiada e a base do farm de tablets em alta")
+    if objective in (OBJECTIVES[5], OBJECTIVES[6]) and key == "ritual":
+        reasons.append("tablet de Ritual: e o caminho dos altares/tributo")
+    if objective in (OBJECTIVES[5], OBJECTIVES[6]) and key != "ritual":
+        warnings.append("para altares/unico raro, prefira tablet de Ritual")
+    score += 12 * clamp(uses / 10, 0, 1)
+    if uses >= 10:
+        reasons.append("10 usos (cheia)")
+    elif uses <= 3:
+        warnings.append(f"so {uses} uso(s) restante(s)")
+    good = 0
+    for pat, pts, label_good in GOOD_TABLET_PATTERNS:
+        if re.search(pat, n):
+            # Experiencia so pesa de verdade no objetivo XP.
+            if "experiencia" in label_good and objective != OBJECTIVES[2]:
+                pts = 2
+            good += pts
+            reasons.append(label_good)
+    score += min(58, good)
+    # Tablet da mecanica errada nao serve para objetivo focado, mesmo sendo boa no geral.
+    focused = {OBJECTIVES[5]: "ritual", OBJECTIVES[6]: "ritual", OBJECTIVES[7]: "breach",
+               OBJECTIVES[8]: "abyss", OBJECTIVES[9]: "delirium"}
+    if objective in focused and key != focused[objective]:
+        score -= 20
+        warnings.append("tablet de outra mecanica: nota reduzida para esse objetivo")
+    if good < 12:
+        warnings.append("poucos mods de recompensa para esse farm")
+    if key in ("delirium", "ritual", "abyss") and uses >= 10 and good < 20:
+        warnings.append("tablet cheia desse tipo pode valer mais vendendo do que rerrolando")
+    score = round(clamp(score))
+    verdict = verdict_for(score)
+    if score >= 85:
+        verdict = "RODAR (ou conferir preço: pode valer bem)"
+    return {
+        "kind": "tablet", "title": f"{parse_item_name(raw)} · Tablet {label} ({uses} usos)",
+        "score": score, "verdict": verdict,
+        "reasons": reasons[:7], "warnings": warnings[:5],
+        "tablet_key": key, "uses": uses, "raw": raw,
+    }
+
+
+def analyze_item(raw, objective=OBJECTIVES[0], profile=PROFILES[0], archetype="Genérico"):
+    raw = (raw or "").strip()
+    if not raw:
+        return {"kind": "unknown", "title": "Nada copiado", "score": 0,
+                "verdict": "COPIE UM ITEM", "reasons": [],
+                "warnings": ["Passe o mouse na pedra/tablet, aperte Ctrl+C e depois F9."]}
+    kind = detect_kind(raw)
+    if kind == "waystone":
+        return analyze_waystone(raw, objective, profile, archetype)
+    if kind == "tablet":
+        return analyze_tablet(raw, objective, profile)
+    return {"kind": "unknown", "title": "Item não reconhecido", "score": 0,
+            "verdict": "NÃO É PEDRA/TABLET", "reasons": [],
+            "warnings": ["Copie uma pedra-guia ou tablet com Ctrl+C e aperte F9 de novo."]}
+
+
+CAPTURE_QUANTITIES = [5, 10]
+CAPTURE_MAX = 10
+
+
+def is_waystone_text(raw):
+    """Texto copiado de pedra-guia de verdade (nao tablet, nao texto qualquer)."""
+    raw = (raw or "").strip()
+    if not raw or detect_kind(raw) != "waystone":
+        return False
+    n = norm(raw)
+    has_header = ("item class:" in n or "classe do item:" in n
+                  or "rarity:" in n or "raridade:" in n)
+    has_tier = bool(re.search(r"waystone\s*\(tier\s*\d+\)|pedra-guia\s*\(nivel\s*\d+\)"
+                              r"|tier\s*\d+|nivel\s*\d+\s*\)", n))
+    return has_header and has_tier
+
+
+def is_tablet_text(raw):
+    """Texto copiado de tablet de verdade (nao pedra, nao texto qualquer)."""
+    raw = (raw or "").strip()
+    if not raw or detect_kind(raw) != "tablet":
+        return False
+    n = norm(raw)
+    has_header = ("item class:" in n or "classe do item:" in n
+                  or "rarity:" in n or "raridade:" in n)
+    has_uses = bool(re.search(r"\d+\s*uses remaining|\d+\s*usos restantes"
+                              r"|usos restantes:\s*\d+", n))
+    return has_header and has_uses
+
+
+class StoneCapture:
+    """Registra itens copiados um a um ate completar a quantidade escolhida."""
+
+    def __init__(self, target=10, kind="waystone"):
+        self.target = max(1, min(CAPTURE_MAX, int(target))) if str(target).isdigit() else 10
+        self.kind = kind
+        self.raws = []
+        self.paused = False
+
+    @property
+    def count(self):
+        return len(self.raws)
+
+    @property
+    def complete(self):
+        return self.count >= self.target
+
+    def set_target(self, target):
+        if str(target).isdigit():
+            self.target = max(1, min(CAPTURE_MAX, int(target)))
+        return self.target
+
+    def clear(self):
+        self.raws = []
+
+    def add(self, raw):
+        """Retorna: added/complete/duplicate/ignored/paused/full."""
+        if self.paused:
+            return "paused"
+        if self.complete:
+            return "full"
+        valid = is_tablet_text(raw) if self.kind == "tablet" else is_waystone_text(raw)
+        if not valid:
+            return "ignored"
+        raw = raw.strip()
+        if raw in self.raws:
+            return "duplicate"
+        self.raws.append(raw)
+        return "complete" if self.complete else "added"
+
+
+def clipboard_sequence():
+    """Numero de sequencia da area de transferencia no Windows.
+
+    Sobe a cada Ctrl+C, mesmo copiando o MESMO texto de novo. E isso que
+    permite recopiar a mesma pedra/tablet depois de Limpar/recomecar:
+    comparando so o texto, a recopia era invisivel. Fora do Windows
+    retorna None e a deteccao cai para comparacao de texto.
+    """
+    try:
+        import ctypes
+        return int(ctypes.windll.user32.GetClipboardSequenceNumber())
+    except Exception:
+        return None
+
+
+class ClipboardGate:
+    """Decide se o conteudo atual da area de transferencia e uma copia nova.
+
+    reset(raw, seq) guarda a foto atual como referencia (ao abrir e ao
+    Limpar/recomecar): o que ja estava copiado nao entra sozinho, mas um
+    Ctrl+C novo na mesma pedra muda a sequencia e registra de novo.
+    """
+
+    def __init__(self):
+        self.last_raw = None
+        self.last_seq = None
+        self.primed = False
+
+    def reset(self, raw, seq=None):
+        self.last_raw = raw
+        self.last_seq = seq
+        self.primed = True
+
+    def is_new_copy(self, raw, seq=None):
+        if not self.primed:
+            self.reset(raw, seq)
+            return False
+        if seq is not None and self.last_seq is not None:
+            changed = seq != self.last_seq
+        else:
+            changed = raw != self.last_raw
+        if changed:
+            self.last_raw = raw
+            self.last_seq = seq
+        return changed
+
+
+def capture_ranking_texto(items, objective):
+    ordered = sorted(items, key=lambda i: i["score"], reverse=True)
+    lines = [f"RANKING DAS {len(items)} PEDRAS — {objective}", ""]
+    for idx, item in enumerate(ordered, 1):
+        mark = "★ MELHOR" if idx == 1 else f"{idx}ª"
+        lines.append(f"{mark}  {item['title']}\t{item['score']}/100 · {item['verdict']}")
+        if item.get("warnings"):
+            lines.append(f"     ⚠ {item['warnings'][0]}")
+    lines += ["", "Ordem de captura: " + " → ".join(
+        f"{i + 1}. {parse_item_name(it.get('raw', ''))}" for i, it in enumerate(items)),
+        "", "Rode a ★ primeiro. Para outra leva: menu Opções → Recomeçar captura."]
+    return "\n".join(lines)
+
+
+SCORE_COLORS = {"verde": "#7fc96b", "amarelo": "#e8c84a", "vermelho": "#e06c5a"}
+
+
+def score_color(score, verdict=""):
+    """Cor da qualidade: verde melhor, amarelo médio, vermelho pior/perigosa."""
+    if "MUITO PERIGOSA" in (verdict or "") or score < 50:
+        return "vermelho", SCORE_COLORS["vermelho"]
+    if score >= 70:
+        return "verde", SCORE_COLORS["verde"]
+    return "amarelo", SCORE_COLORS["amarelo"]
+
+
+def rank_stones(raws, objective=OBJECTIVES[0], profile=PROFILES[0], archetype="Genérico"):
+    """Pedras copiadas ordenadas de cima pra baixo: melhor -> pior p/ o objetivo."""
+    if objective not in OBJECTIVES:
+        objective = OBJECTIVES[0]
+    ranked = []
+    for capture_index, raw in enumerate(raws or []):
+        item = analyze_item(raw, objective, profile, archetype)
+        item["raw"] = raw
+        item["capture_index"] = capture_index
+        item["color_name"], item["color"] = score_color(item["score"], item["verdict"])
+        ranked.append(item)
+    ranked.sort(key=lambda i: (-i["score"], i["capture_index"]))
+    for position, item in enumerate(ranked, 1):
+        item["position"] = position
+    return ranked
+
+
+def rank_tablets(raws, objective=OBJECTIVES[0], profile=PROFILES[0], ranked_stones=None):
+    """Tablets ordenados p/ o objetivo e alocados nas melhores pedras (slots)."""
+    if objective not in OBJECTIVES:
+        objective = OBJECTIVES[0]
+    ranked_stones = ranked_stones or []
+    ranked = []
+    for capture_index, raw in enumerate(raws or []):
+        item = analyze_item(raw, objective, profile)
+        item["raw"] = raw
+        item["capture_index"] = capture_index
+        item["color_name"], item["color"] = score_color(item["score"], item["verdict"])
+        combos = []
+        for stone in ranked_stones[:3]:
+            combo = analyze_combo([stone, item], objective)
+            if combo:
+                combos.append(combo["score"])
+        item["combo_score"] = round(sum(combos) / len(combos)) if combos else item["score"]
+        item["assigned_stone_position"] = None
+        item["assigned_stone_name"] = None
+        ranked.append(item)
+    ranked.sort(key=lambda i: (-i["combo_score"], -i["score"], i["capture_index"]))
+    for position, item in enumerate(ranked, 1):
+        item["position"] = position
+    # Aloca as melhores tablets nas melhores pedras, respeitando os slots.
+    queue = list(ranked)
+    for stone in ranked_stones:
+        for _ in range(stone.get("slots", 1)):
+            if not queue:
+                break
+            tablet = queue.pop(0)
+            tablet["assigned_stone_position"] = stone["position"]
+            tablet["assigned_stone_name"] = parse_item_name(stone.get("raw", ""))
+    return ranked
+
+
+def analyze_combo(items, objective):
+    stones = [i for i in items if i.get("kind") == "waystone"]
+    tablets = [i for i in items if i.get("kind") == "tablet"]
+    if not stones:
+        return None
+    stone = stones[-1]
+    notes = []
+    if tablets:
+        avg_tablet = sum(t["score"] for t in tablets) / len(tablets)
+        score = round(0.55 * stone["score"] + 0.45 * avg_tablet)
+    else:
+        score = stone["score"]
+        notes.append("sem tablet: voce esta deixando recompensa na mesa")
+    if len(tablets) > stone.get("slots", 1):
+        notes.append(f"essa pedra abre {stone.get('slots',1)} tablet(s), mas voce colocou {len(tablets)} na combinacao")
+        score -= 8
+    if len(tablets) < stone.get("slots", 1):
+        notes.append(f"ainda cabe tablet: pedra abre {stone.get('slots',1)} slot(s)")
+    keys = [t.get("tablet_key") for t in tablets]
+    if objective == OBJECTIVES[1] and keys.count("irradiated") >= 2:
+        score += 6; notes.append("sinergia do meta: Irradiadas para farmar tablets")
+    if len(keys) >= 3 and len(set(keys)) == 1 and keys[0] not in ("irradiated", "unknown"):
+        score += 4; notes.append("3 tablets da mesma mecanica: mapa focado")
+    if objective in (OBJECTIVES[5], OBJECTIVES[6]) and keys.count("ritual") >= 2:
+        score += 6; notes.append("sinergia: tablets de Ritual para altares, tributo e rerrolagens")
+    if objective == OBJECTIVES[7] and keys.count("breach") >= 2:
+        score += 5; notes.append("sinergia: Fendas empilhadas")
+    if objective == OBJECTIVES[8] and keys.count("abyss") >= 2:
+        score += 5; notes.append("sinergia: Abismos empilhados")
+    if objective == OBJECTIVES[9] and keys.count("delirium") >= 2:
+        score += 5; notes.append("sinergia: Delirio empilhado")
+    score = round(clamp(score))
+    return {"score": score, "verdict": verdict_for(score), "notes": notes,
+            "stone": stone, "tablets": tablets}
+
+
+META_TIPS = {
+    OBJECTIVES[0]: [
+        "Meta atual: pedra 15 com raridade/efetividade e tablets com efetividade, monstros raros e raridade.",
+        "Tablet com modificador aleatorio adicional e a mais valiosa; confira preco antes de gastar.",
+        "Se a pedra tiver 2 mods de perigo juntos, nao force: vender/rerrolar sai mais barato que morrer.",
+    ],
+    OBJECTIVES[1]: [
+        "Meta atual: 3 Irradiadas em pedra 15 de 6 mods, mapas de Montanha/Oceano quando der.",
+        "Busque chance de pedra-guia alta + efetividade na pedra; e isso que faz tablet cair.",
+        "Delirium/Ritual/Abyss cheias e fracas: considere vender em vez de rerrolar.",
+    ],
+    OBJECTIVES[2]: [
+        "XP: priorize tier alto, tamanho de grupo e densidade; raridade importa menos.",
+        "Evite mod que mata voce: morte apaga o ganho de XP do mapa.",
+    ],
+    OBJECTIVES[3]: [
+        "Sustentar pedras: chance de pedra-guia e o numero principal; mire 90%+.",
+        "Efetividade ajuda, mas nao adianta se voce nao termina o mapa.",
+    ],
+    OBJECTIVES[4]: [
+        "Item raro: raridade de itens (pedra + equipamento), raridade dos monstros, monstros raros e densidade.",
+        "Pedra 15/16 com raridade alta e tablets de raridade/monstros raros/modificador adicional.",
+        "Velocidade conta: mapa perfeito que voce demora demais rende menos que mapa bom e rapido.",
+    ],
+    OBJECTIVES[5]: [
+        "Headhunter/Mageblood nao tem drop garantido: o caminho mirado e Ritual Tainted com Spreading Darkness (cintos/patuas/frascos).",
+        "Use tablets de Ritual com tributo, rerrolagens e omens; Freedom of Faith dobra as rerrolagens.",
+        "Guarde tributo sobrando para adiar o cinto quando ele aparecer; nao gaste tudo em item fraco.",
+        "Pedra: tier 15, tamanho de grupo e monstros raros para encher o circulo do altar.",
+        "Loteria paralela: Orbe da Chance em Cinto Pesado (Headhunter) e Cinto de Utilidade (Mageblood), com teto definido.",
+    ],
+    OBJECTIVES[6]: [
+        "Altares: termine todos os altares antes de comprar/rerrolar, porque o tributo soma.",
+        "Pedra com tamanho de grupo e monstros raros; tablet de Ritual com tributo, rerrolagens e omens.",
+        "Sobra de tributo: ofereca para avancar Uma Audiencia com o Rei; Cabeca do Rei abre o Rito.",
+        "Arraste grupos fortes para dentro do circulo antes de matar: eles voltam e dao mais tributo.",
+    ],
+    OBJECTIVES[7]: [
+        "Fenda: densidade e tamanho de grupo primeiro; tablets de Fenda com monstros raros/raridade.",
+        "Mapa aberto ajuda a Fenda crescer; evite mod que deixa voce lento ou mata rapido.",
+    ],
+    OBJECTIVES[8]: [
+        "Abismo: tablets com abismos adicionais, monstros raros e efetividade.",
+        "Pedra com raridade/densidade; cuidado com dano de caos se sua resistencia estiver baixa.",
+    ],
+    OBJECTIVES[9]: [
+        "Delirio: densidade e velocidade; tablet com fragmentos do Simulacro e monstros raros.",
+        "Nao pare no meio da neblina: mapa rapido e continuo rende mais.",
+    ],
+}
+
+
+RECEITAS = {
+    OBJECTIVES[0]: ("Moedas (Divine/Chaos/Exalted)",
+        ["Pedra 15, 5-6 mods", "Raridade de itens e raridade dos monstros altas",
+         "Efetividade 25%+ se a build aguenta", "Tablets: efetividade, monstros raros, raridade",
+         "Evitar: 2 mods de perigo juntos"]),
+    OBJECTIVES[1]: ("Tablets para vender",
+        ["Pedra 15 de 6 mods (3 tablets)", "Chance de pedra-guia 90%+ e efetividade alta",
+         "3 tablets Irradiadas com efetividade/raridade", "Mapas de Montanha/Oceano quando der",
+         "Delirium/Ritual/Abyss cheias e fracas: vender em vez de rerrolar"]),
+    OBJECTIVES[2]: ("XP",
+        ["Tier alto que voce termina sem morrer", "Tamanho de grupo e densidade",
+         "Tablets com experiencia/densidade", "Evitar mod que mata: morte apaga o XP"]),
+    OBJECTIVES[3]: ("Sustentar pedras-guia",
+        ["Chance de pedra-guia 90%+ e o numero principal", "Efetividade ajuda a cair pedra/tablet",
+         "Tablet com quantidade de pedras-guia", "Nao gastar tablet cara so para sustentar"]),
+    OBJECTIVES[4]: ("Itens raros para vender",
+        ["Pedra 15/16: raridade de itens alta", "Raridade dos monstros + monstros raros + densidade",
+         "Tablets: raridade, monstros raros, modificador adicional",
+         "Raridade tambem no equipamento, sem quebrar a build",
+         "Velocidade: mapa bom e rapido > mapa perfeito e lento"]),
+    OBJECTIVES[5]: ("Únicos raros (Headhunter/Mageblood)",
+        ["Caminho mirado: Ritual Tainted + Spreading Darkness (cintos/patuas/frascos)",
+         "Tablets de Ritual: tributo, rerrolagens, omens; Freedom of Faith se tiver",
+         "Pedra 15 com tamanho de grupo e monstros raros",
+         "Guardar tributo para adiar o cinto quando aparecer",
+         "Rite of the Nameless / Hour of the Nameless para Mageblood",
+         "Loteria paralela com teto: Chance em Cinto Pesado e Cinto de Utilidade"]),
+    OBJECTIVES[6]: ("Altares do Ritual",
+        ["Tablets de Ritual: tributo, rerrolagens, omens",
+         "Pedra com tamanho de grupo e monstros raros",
+         "Terminar todos os altares antes de comprar/rerrolar",
+         "Sobra de tributo: oferecer para Uma Audiencia com o Rei",
+         "Cabeca do Rei abre o Rito em Caer Tarth"]),
+    OBJECTIVES[7]: ("Fenda (Breach)",
+        ["Tablets de Fenda com densidade/monstros raros", "Pedra com tamanho de grupo alto",
+         "Mapa aberto ajuda a Fenda crescer", "Evitar mod que deixa voce lento"]),
+    OBJECTIVES[8]: ("Abismo (Abyss)",
+        ["Tablets com abismos adicionais", "Monstros raros, efetividade e raridade",
+         "Cuidado com dano de caos se a resistencia estiver baixa"]),
+    OBJECTIVES[9]: ("Delírio",
+        ["Tablet com fragmentos do Simulacro", "Densidade e velocidade de clear",
+         "Nao parar no meio da neblina"]),
+}
+
+
+def _entry_when(entry):
+    try:
+        return datetime.fromisoformat(str(entry.get("when")))
+    except Exception:
+        return None
+
+
+def filter_entries(entries, period, now=None):
+    now = now or datetime.now()
+    entries = list(entries or [])
+    if period == "Última hora":
+        return [e for e in entries if (_entry_when(e) or now) >= now - timedelta(hours=1)]
+    if period == "Hoje":
+        return [e for e in entries if (_entry_when(e) or now).date() == now.date()]
+    if period == "Últimos 10 mapas":
+        return entries[-10:]
+    return entries
+
+
+def farm_stats(entries, period="Por hora (tudo)", now=None):
+    sel = filter_entries(entries, period, now)
+    minutes = sum(float(e.get("minutes") or 0) for e in sel)
+    hours = minutes / 60 if minutes else 0
+    out = {"period": period, "maps": len(sel), "minutes": minutes,
+           "avg_minutes": (minutes / len(sel)) if sel else 0}
+    for key in ("divine", "exalted", "chaos"):
+        total = sum(float(e.get(key) or 0) for e in sel)
+        out[key] = total
+        out[key + "_per_hour"] = (total / hours) if hours else 0
+        out[key + "_per_map"] = (total / len(sel)) if sel else 0
+    scores = [float(e["combo_score"]) for e in sel if e.get("combo_score") is not None]
+    out["avg_combo_score"] = (sum(scores) / len(scores)) if scores else None
+    out["best_divine_map"] = max((float(e.get("divine") or 0) for e in sel), default=0)
+    by_objective = {}
+    for e in sel:
+        obj = e.get("objective") or "sem objetivo"
+        bucket = by_objective.setdefault(obj, {"maps": 0, "minutes": 0.0, "divine": 0.0,
+                                               "exalted": 0.0, "chaos": 0.0})
+        bucket["maps"] += 1
+        bucket["minutes"] += float(e.get("minutes") or 0)
+        for key in ("divine", "exalted", "chaos"):
+            bucket[key] += float(e.get(key) or 0)
+    for bucket in by_objective.values():
+        h = bucket["minutes"] / 60 if bucket["minutes"] else 0
+        bucket["divine_per_hour"] = (bucket["divine"] / h) if h else 0
+    out["by_objective"] = by_objective
+    return out
+
+
+def stats_texto(entries, period="Por hora (tudo)", now=None):
+    st = farm_stats(entries, period, now)
+    if not st["maps"]:
+        return ("MÉDIAS DO FARM - " + period + "\n\nNenhum mapa registrado nesse periodo.\n"
+                "Depois de cada mapa, registre Divine/Exalted/Chaos e os minutos.")
+    lines = [f"MÉDIAS DO FARM - {period}", "",
+             f"Mapas: {st['maps']}  •  tempo total: {st['minutes']:.0f} min  •  "
+             f"media: {st['avg_minutes']:.1f} min/mapa", "",
+             f"Divine:  {st['divine']:.0f} total  •  {st['divine_per_hour']:.2f}/hora  •  {st['divine_per_map']:.2f}/mapa",
+             f"Exalted: {st['exalted']:.0f} total  •  {st['exalted_per_hour']:.1f}/hora  •  {st['exalted_per_map']:.1f}/mapa",
+             f"Chaos:   {st['chaos']:.0f} total  •  {st['chaos_per_hour']:.1f}/hora  •  {st['chaos_per_map']:.1f}/mapa", "",
+             f"Melhor mapa: {st['best_divine_map']:.0f} Divine"]
+    if st["avg_combo_score"] is not None:
+        lines.append(f"Nota media das combinacoes: {st['avg_combo_score']:.0f}/100")
+    if len(st["by_objective"]) > 1 or st["maps"] > 1:
+        lines += ["", "Por objetivo:"]
+        for obj, b in sorted(st["by_objective"].items(),
+                             key=lambda kv: kv[1]["divine_per_hour"], reverse=True):
+            lines.append(f"  • {obj}: {b['maps']} mapa(s), {b['divine_per_hour']:.2f} Divine/hora, "
+                         f"{b['exalted']:.0f} Exalted, {b['chaos']:.0f} Chaos")
+    lines += ["", "Leitura: compare Divine/hora entre objetivos para saber qual farm esta pagando melhor para voce."]
+    return "\n".join(lines)
+
+
+
+def price_hint(result):
+    """Faixa qualitativa de preco: nao inventa valor de mercado, so sinaliza conferir."""
+    if result.get("kind") != "tablet":
+        return None
+    score = result["score"]
+    if score >= 90:
+        return "PREÇO: tablet top - confira o preco antes de rodar, pode valer bem"
+    if score >= 80:
+        return "PREÇO: tablet forte - vale conferir preco, pode render venda boa"
+    if score >= 65:
+        return "PREÇO: tablet boa para rodar; venda so se o preco estiver alto"
+    if score >= 45:
+        return "PREÇO: tablet comum - rode ou venda barato, sem perder tempo"
+    return "PREÇO: tablet fraca - rerrolar/guardar tende a valer mais que vender"
+
+
+def compare_texto(a, b):
+    if not a or not b:
+        return "Copie e analise dois itens do mesmo tipo primeiro (Ctrl+C + F9 em cada um)."
+    winner, loser = (a, b) if a["score"] >= b["score"] else (b, a)
+    lines = ["COMPARAÇÃO LADO A LADO", "",
+             f"A) {a['title']} - {a['score']}/100 - {a['verdict']}",
+             f"B) {b['title']} - {b['score']}/100 - {b['verdict']}", "",
+             f"Vencedora: {winner['title']} (+{winner['score'] - loser['score']} pontos)", "",
+             "Pontos bons da vencedora:"]
+    lines += [f"  + {x}" for x in winner.get("reasons", [])] or ["  nenhum destaque"]
+    if winner.get("warnings"):
+        lines += ["", "Cuidado mesmo na vencedora:"] + [f"  ! {x}" for x in winner["warnings"]]
+    lines += ["", "Ordem: rode a vencedora primeiro; a outra guarda, rerrola ou vende."]
+    return "\n".join(lines)
+
+
+def queue_texto(items, objective, limit=10):
+    stones = sorted([i for i in items if i.get("kind") == "waystone"],
+                    key=lambda i: i["score"], reverse=True)
+    tablets = sorted([i for i in items if i.get("kind") == "tablet"],
+                     key=lambda i: i["score"], reverse=True)
+    if not stones:
+        return ("FILA DA NOITE\n\nNenhuma pedra no lote ainda. Ligue 'F9 adiciona ao lote', "
+                "copie suas pedras/tablets com Ctrl+C e aperte F9 em cada uma.")
+    lines = [f"FILA DA NOITE - {objective}", "Ordem sugerida dos proximos mapas:", ""]
+    used = 0
+    for idx, stone in enumerate(stones[:limit], 1):
+        slots = stone.get("slots", 1)
+        group = tablets[used:used + slots]
+        used += len(group)
+        combo = analyze_combo([stone] + group, objective)
+        score = combo["score"] if combo else stone["score"]
+        lines.append(f"{idx}. {stone['title']} ({stone['score']}/100) + "
+                     f"{len(group)} tablet(s) = combinação {score}/100")
+        for t in group:
+            lines.append(f"     - {t['title']} ({t['score']}/100)")
+        if len(group) < slots:
+            lines.append(f"     ! faltam {slots - len(group)} tablet(s) para encher essa pedra")
+    if used < len(tablets):
+        lines += ["", f"Sobram {len(tablets) - used} tablet(s) fora da fila: guardar ou vender."]
+    return "\n".join(lines)
+
+
+def summary_texto(entries, period, objective, goal_divine=0):
+    lines = ["RESUMO DA SESSÃO - MESTRE FARM", f"Objetivo atual: {objective}", "",
+             stats_texto(entries, period)]
+    if goal_divine:
+        st = farm_stats(entries, "Hoje")
+        falta = max(0.0, float(goal_divine) - st["divine"])
+        lines += ["", f"Meta de hoje: {float(goal_divine):.0f} Divine - feito {st['divine']:.0f}, faltam {falta:.0f}"]
+    lines += ["", "Gerado pelo Mestre Farm Overlay (ferramenta de fa, sem automacao)."]
+    return "\n".join(lines)
+
+
+def ranking_texto(items, top_n, objective):
+    top_n = max(1, int(top_n or 5))
+    lines = [f"RANKING DO LOTE - {objective}", f"Mostrando as {top_n} melhores de cada tipo.", ""]
+    for kind, titulo in [("waystone", "PEDRAS-GUIA"), ("tablet", "TABLETS")]:
+        group = sorted([i for i in items if i.get("kind") == kind],
+                       key=lambda i: i["score"], reverse=True)
+        lines.append(f"{titulo} ({len(group)} copiadas)")
+        if not group:
+            lines.append("  nenhuma ainda: Ctrl+C no item e F9 com o lote ligado")
+        for idx, item in enumerate(group, 1):
+            mark = "★" if idx <= top_n else " "
+            lines.append(f"{mark} {idx}. {item['title']} - {item['score']}/100 - {item['verdict']}")
+            if idx == top_n and len(group) > top_n:
+                lines.append("  ----- corte: acima sao as escolhidas -----")
+        lines.append("")
+    lines.append("Dica: rode as ★ primeiro; as de baixo voce guarda, rerrola ou vende.")
+    return "\n".join(lines)
+
+
+def receita_texto(objective):
+    title, lines = RECEITAS[objective]
+    return "RECEITA IDEAL - " + title + "\n\n" + "\n".join("• " + x for x in lines) + \
+           "\n\nDepois copie sua pedra/tablet com Ctrl+C e aperte F9 para comparar com a receita."
+
+
+
+# ----------------------------- Atualizações (GitHub Releases) -----------------------------
+def parse_version(text):
+    """'v1.13.0' -> (1, 13, 0); inválido -> ()."""
+    m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", str(text or ""))
+    if not m:
+        return ()
+    return (int(m.group(1)), int(m.group(2)), int(m.group(3) or 0))
+
+
+def is_newer_version(candidate, current=APP_VERSION):
+    c, cur = parse_version(candidate), parse_version(current)
+    return bool(c) and bool(cur) and c > cur
+
+
+def pick_update_asset(assets):
+    """Escolhe o ZIP de atualização da release (preferência: *atualizacao*.zip)."""
+    zips = [a for a in (assets or [])
+            if str(a.get("name", "")).lower().endswith(".zip")
+            and a.get("browser_download_url")]
+    for a in zips:
+        if "atualiza" in norm(a.get("name", "")):
+            return a
+    return zips[0] if zips else None
+
+
+def release_update_info(release, current=APP_VERSION):
+    """Dict da API do GitHub -> info de atualização ou None se já atual."""
+    if not isinstance(release, dict):
+        return None
+    tag = release.get("tag_name") or release.get("name") or ""
+    if not is_newer_version(tag, current):
+        return None
+    asset = pick_update_asset(release.get("assets"))
+    if not asset:
+        return None
+    return {"version": ".".join(str(x) for x in parse_version(tag)),
+            "tag": tag, "asset_name": asset.get("name"),
+            "download_url": asset.get("browser_download_url"),
+            "notes": (release.get("body") or "").strip()}
+
+
+def _powershell_json(url):
+    """GET JSON via PowerShell (TLS do Windows; runtime embutido não tem _ssl)."""
+    import subprocess
+    cmd = ("$ProgressPreference='SilentlyContinue'; "
+           f"Invoke-RestMethod -Uri '{url}' -Headers @{{'User-Agent'='MestreFarm'}} "
+           "| ConvertTo-Json -Depth 8 -Compress")
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", cmd],
+                         capture_output=True, text=True, timeout=30,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if out.returncode != 0 or not out.stdout.strip():
+        raise RuntimeError((out.stderr or "sem resposta").strip()[:200])
+    return json.loads(out.stdout)
+
+
+def fetch_latest_release(url=GITHUB_RELEASES_API):
+    try:
+        import urllib.request
+        req = urllib.request.Request(url, headers={"User-Agent": "MestreFarm",
+                                                   "Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        if sys.platform.startswith("win"):
+            return _powershell_json(url)
+        raise
+
+
+def check_for_update(current=APP_VERSION, fetch=None):
+    """Retorna info da versão nova ou None (sem atualização / sem rede)."""
+    try:
+        release = (fetch or fetch_latest_release)()
+    except Exception:
+        return None
+    return release_update_info(release, current)
+
+
+def download_file(url, dest):
+    try:
+        import urllib.request
+        req = urllib.request.Request(url, headers={"User-Agent": "MestreFarm"})
+        with urllib.request.urlopen(req, timeout=60) as resp, open(dest, "wb") as f:
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                f.write(chunk)
+        return dest
+    except Exception:
+        if not sys.platform.startswith("win"):
+            raise
+    import subprocess
+    cmd = ("$ProgressPreference='SilentlyContinue'; "
+           f"Invoke-WebRequest -Uri '{url}' -OutFile '{dest}' "
+           "-Headers @{'User-Agent'='MestreFarm'}")
+    out = subprocess.run(["powershell", "-NoProfile", "-Command", cmd],
+                         capture_output=True, text=True, timeout=120,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    if out.returncode != 0 or not os.path.isfile(dest):
+        raise RuntimeError((out.stderr or "download falhou").strip()[:200])
+    return dest
+
+
+def apply_update_zip(zip_path, target_script=None):
+    """Aplica o ZIP de atualização: troca só mestre_farm_overlay.py, com backup.
+
+    Aceita o script em app/mestre_farm_overlay.py ou na raiz do ZIP.
+    Retorna o caminho do backup. Levanta ValueError se o ZIP não servir.
+    """
+    import shutil
+    import zipfile
+    target = target_script or os.path.abspath(__file__)
+    with zipfile.ZipFile(zip_path) as z:
+        names = [n for n in z.namelist() if not n.endswith("/")]
+        member = next((n for n in names
+                       if n.replace("\\", "/").endswith("app/mestre_farm_overlay.py")), None)
+        if member is None:
+            member = next((n for n in names
+                           if os.path.basename(n) == "mestre_farm_overlay.py"), None)
+        if member is None:
+            raise ValueError("ZIP sem mestre_farm_overlay.py")
+        data = z.read(member)
+    if b"Mestre Farm" not in data[:2000]:
+        raise ValueError("arquivo do ZIP não parece o Mestre Farm")
+    backup = target + ".bak"
+    if os.path.isfile(target):
+        shutil.copy2(target, backup)
+    tmp = target + ".novo"
+    with open(tmp, "wb") as f:
+        f.write(data)
+    os.replace(tmp, target)
+    return backup
+
+
+# ----------------------------- Interface (overlay) -----------------------------
+def load_settings():
+    try:
+        with open(SETTINGS_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def save_settings(data):
+    try:
+        with open(SETTINGS_PATH, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+def load_log():
+    try:
+        with open(LOG_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if isinstance(data, list) else []
+    except Exception:
+        return []
+
+
+def save_log(entries):
+    try:
+        with open(LOG_PATH, "w", encoding="utf-8") as f:
+            json.dump(entries, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+
+
+# ----------------------------- Interface v1.7 -----------------------------
+_PT_FIXES = [
+    ("NAO RODAR", "NÃO RODAR"), ("combinacao", "combinação"), ("Combinacao", "Combinação"),
+    ("COMBINACAO", "COMBINAÇÃO"), ("preco", "preço"), ("PRECO", "PREÇO"),
+    ("nao ", "não "), ("Nao ", "Não "), ("voce", "você"), ("Voce", "Você"),
+    ("mecanica", "mecânica"), ("resistencia", "resistência"), ("resistencias", "resistências"),
+    ("recuperacao", "recuperação"), ("efetividade", "efetividade"), ("aleatorio", "aleatório"),
+    ("aleatorios", "aleatórios"), ("magicos", "mágicos"), ("experiencia", "experiência"),
+    ("baus", "baús"), ("dadiva", "dádiva"), ("pressagios", "presságios"), ("fe:", "fé:"),
+    ("Delirio", "Delírio"), ("delirio", "delírio"), ("unico", "único"), ("unicos", "únicos"),
+    ("Unicos", "Únicos"), ("circulo", "círculo"), ("numero", "número"), ("tambem", "também"),
+    ("patuas", "patuás"), ("Audiencia", "Audiência"), ("Cabeca", "Cabeça"),
+    ("media", "média"), ("medias", "médias"), ("MEDIAS", "MÉDIAS"), ("periodo", "período"),
+    ("sessao", "sessão"), ("SESSAO", "SESSÃO"), ("automacao", "automação"), ("fa,", "fã,"),
+    ("proximos", "próximos"), ("ultimos", "últimos"), ("Ultimo", "Último"),
+    ("critico", "crítico"), ("chao", "chão"), ("rapido", "rápido"), ("rapidos", "rápidos"),
+    ("conjuracao", "conjuração"), ("maldição", "maldição"), ("so ", "só "), ("esta ", "está "),
+    ("estao", "estão"), ("sao ", "são "), ("bonus", "bônus"), ("tier", "nível"),
+    ("rerrolagens", "rerrolagens"), ("ofereca", "ofereça"), ("avancar", "avançar"),
+    ("comecou", "começou"), ("Comecou", "Começou"), ("seguranca", "segurança"),
+    ("Seguranca", "Segurança"), ("memoria", "memória"), ("area de transferencia", "área de transferência"),
+    ("botao", "botão"), ("analise", "análise"), ("varias", "várias"), ("opcao", "opção"),
+]
+
+
+def pt(text):
+    """Acentua textos do motor (que roda sem acentos por dentro) só na exibição."""
+    out = str(text)
+    for a, b in _PT_FIXES:
+        out = out.replace(a, b)
+    return out
+
+
+
+# Imagenzinha da pedra-guia (referencia enviada pelo Rafael), embutida.
+STONE_PNG_B64 = (
+    "iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAn+UlEQVR42o272Y8dV57n9zmxx93XXJgLmdxFSqJELbVKqipVVdfU"
+    "TA+6qjH7wDamB7ANP/gvMFCvhgE/DOAHG/B4HjwG2uPGuKd7eq+lVaWSVGJRpChxT5K538y7x424sZ/jh5tMJlU1AydwkXeJOPH7"
+    "fc9vP7+fMC8KJZVGjgQUAoEQAgEINADU4fdf/FMoAAQCDRszdzBjm4JZo1KdQ2Yx/eEO03BCubzA0vJLmE6ZyOuSxxPMQg2hBNlw"
+    "e7aeU8Ob9PAme0htirIlkRGTaykIEEKb/Ucc0vSUDpBKogkNDQ2FQiKPaEPNaH1K7+x70IRAzAAQ5KjDpWY3PQUCQCl19P4Y988A"
+    "EDMIhDTQcx1TczCtIuQZUTIhyRNso0TRmcdQNnomELlCAlIqzCxFoYhETqSPiOUEtAx0yLQcJeTRc44e/wWaJAoNDQFIJEo9o+04"
+    "rb8BgHFRKKlAIg65Uoc/CzQhZrD8FgDUbNWjh8w+y2fLKzFbSxMgFEgBiY5IBbZWwhAWaRKSqxzLLKKUJFYB0o3AUEc7LeDY3j2T"
+    "Q6Vm13Ds+5lkgEJy/JcvMn8EAAJRumyq/Oh2UIdMqGMLCp4HQAhxiLB4JjXiqdSoQ8QFCvkbqqPkTJ2UEiipUJqcgQWgwdFjjom6"
+    "Jp6x/oXHPr2Q2WPlEVAcqshxAJ7eyrHNNs4WC0QSEDqWrh0pglSzlwB07ZkN0ITA0AVpLtGFOIRHYeoallVA14zZDsicNI3In+qm"
+    "JshljlKga7P7g0TOGFQ5GgpN1zF1nVyCoWkoIciUwrEMio6NQBClKXmm0HUDXTMOpS0nz0KiNAMEliYO1YLj7JJKhS7ANDSUgijL"
+    "McJBnUwd7qD2DAB1iLbg2QY9XSwRgkzKmQgdXpfogti00IR+qAmSXFpIKRGHoEk52yFNCHKpyPLZLigUUZaTpfkMVCGwLBNd15AC"
+    "cl1HWgYKQZrm5FKiaTqa0J7tsTRIstn68XHryNG2kys1A18XSAVprhDl4mUlvnCD+A1r//ynXB7q9/ELhEJoM9WQ6pkpnakHaBqH"
+    "CgXPay4IoVioWqycqGDV64RxwtZWn4MDjzyVcGhkFaAOjdpxsybETKqk/O0G7zih+oyQpyRjxKlEyadr/qdu/IIBEXD88ucs7hFp"
+    "4sitPq9/x8mZAeYaGW+/uswf/MM3cZeW2ToY8B/+4hM++tUjYj8lzwWjaY4XZmTJTCzVc16II4P9RQ/1G7SrpwZ2dp8hpUJK9f+P"
+    "dyUQGujimetR8jgA4BgC1wRDm5nBMFOEqSDPj0uSeg6GYknx4rde4eo3rrL3F/+RaDDmv3izzb989yI6OqPBmD/6xX3+8sNt9joh"
+    "UggSeczpPLOFz2yY/E8yAYfOSRMCg2MWXh3Z/t+qQmjG855CKND12cs2FYaecWW5xqsnKrRsE8ct8fP1Az542GMU5iBA0wRCiUMp"
+    "klimxrvffJEvvXYJI5OowR7+4w72XExVl1i6QdmI+Hsvl1k057n1YMyml3JrK8QPczRNY6YVCl2fGbc857dyIIQ6MtpPJdgQ/xkR"
+    "f+bnZ4Tr+gzjOJkxX3UEawsup9fKNFcqGLbFV+dd3lksMlcuYGYup3+lU7EzDoRFe7GKk6Vk4xBhmphVh4Jj8P1//C1eWa0gnzzA"
+    "qpYR1pj7nz3h1vWHWJrEsE3OnVviu2ddzlY0ru9nHEwOiFL51Bwg5WwjhJi5Yk17JgXHQxghnhdA46kOy6ee4LeAoWnicEGJPBQ9"
+    "TYPlhsEPXm/yu3/3BZa//Sq4y9gb6xSGm2jVEv5n23xpyaBeOUl/fo6rb12g1O/jr++inDKlsyfRLUnh/CpmNCDwHjONUtxSiVpV"
+    "EQYhkBNECZ/d2cU0bYRboVUusHaiyCjMGXjZYVwxiypnzItDlRbPASCleKbq4tAGPDVGh97nuRjj6Y3HjZ6Uz1zFiXYBy5XsjgOu"
+    "NMqgAlA+pJLM8zEck0bTppx43Lx3j0f37kCakUYZyrDRPrqLaev84J+/y0l7ynSnQ54rJknOXKOM0Siy1/fI0RmGKQdTn2CU4Nst"
+    "Tq4usj2C/qgLwpi5uXy285omjiRBHQa3Tz3R08/PScAXGT0u+s9i75lIqacypwSmAfujCXsf3Kd0co43LjZw6pAEgtHtHZAmVq4Y"
+    "+wGdR9skcczcYotSsQC6Ti5T/M6Izqf3ccsSvx+R6zZV16VsmzimIBeCwVYfaVoMJiF3OwMSK6a5ZFFwwbQgTZ6FPDMGFUL8Z1T7"
+    "mJwbv83vf/EmIZ4yP0NG0wWaUIRpjrIKZAJ+8dObNO3LnP/GGaQjmd7eIOp6lB0TR9c43SqxtLjI11+/SNGwiBKBqFTxxkO2dvZ4"
+    "tBVgKpMkUTSrBVxHQyiJW7CJhYYXJWwPpmz3PVoNHdtIeOnFZTTL5bPPt8kyyOWMzhnNx8P059328T9d11o/kkqgxPOS8PS9pglM"
+    "UyPPFXkusR2DuTmXxYZNrVnlS996me//nSuIIKS3M6BYsGivzeFWi5h+gJtn1B0TWyhGUUSzWKI7zvn4XpeDvs/ahSWCbo/xOCSx"
+    "qxyMpozihHapSBzmfLrZRzNMHuz1uL0zwLFdvn7lDH//d9/i29//Ho1mg97BBpnMiGJ5qAbaIc2H+dixHEMck2gB6Kbe+pFUTy8U"
+    "GIY40hnDmFl+KSFLFZopmVuu8fbXr/Avf/AOJ09UOXn2BG+/9gKl7gF763ugoOU6uGGGDVhCo2iaaMC9jsef3djm33/4kD/+1T3u"
+    "dwa8+6UXWF5pkuo2mXJYaxSpuwYSjRgTP4PPnnS4sdElzBStepml+RpvX5zj0ullTl+5xMoLq/Q7u3gDjyDMyeRMSg1dHOn9bDOP"
+    "woBnEaRhtH/EMQB0XXtOT5QSJEmOUjnlqsFLV1b4/ve+wj/9wVusVBL83U0GO33akx4inBAEMbrSaLRKaLZBNJySJhIPyWebQ97f"
+    "i/i0M2FzOCFUgoWChW4ZIAxKms65uQrtZpnxNGVrNGXzwOP9z9dxDY2vvbDGxeV5omlINPHIx2Pm6i4XV2tY0x7jYchwkpImOUoq"
+    "tMPkjqdFHiGQ6nkp1w299aOnPkHTnonHcbdiGIKCa7CyWuPFF09wYW2exTmHE+KAzrUP+PM//zl2FjJXMuj2fPYyxfzlJRxytu/s"
+    "cHd3xEM/5tG+T/viZdory8y3mjTbTT749D6ff/YEOZniCIkfJWi6xUZ3ws9urvOTm/fx/IDfubjI733pRU7PzXOwu8/P73dYf7hF"
+    "9uQBlfEuL8yXQDMJpwmmTLCEIEolSfYUgN+0A0KAsM2LKpeHMaB43oratkarZbN0osbyQp1Co4pUCjMc8epygW+sONjBmPdvb3K3"
+    "M+bCQo0wEzyaSs6cmeefvLLEjc+3+A+fbNGJFNV6g6tvfw0sC28SEabw0bVPGD/ewE58bFNQchza7Rq90YT7W13COOXyQolvnmux"
+    "1GwRSYeR5/G4P2AwTSiVXM4sNXlluU6rWuTzrYCbjz36fsJHjz3udlOCVB0W98RveAdD8cXE5pnLE5rkpZdP8N/81/+AlZU2mWaw"
+    "3Q355Fe/5u5HPyZ6FPPayTZLzRrvPx7y3qMhCRbW3DLL5TP839f3uHmvy1Cr0jizRLHk4pZKGKaO5wVkScprr1zmge3w+PETBnFM"
+    "Pkm5s78BMkEIg3KtTlpwubbr0/NzTi3M02g2KdcK/HprH183cJcatC/OcapUpFGZcKZh0hun2CYEyZgH3fQw5QftCx7OUOpZefG5"
+    "AEEXVAoaczWXxUaRhZKgXoCX5poscJpruzdhMmYvAn88xdBNeqlGZFd5Ye0srYuX+fnfDtkRJc6cXuHc2VMkcUSSJXS7I7zxhFa9"
+    "TqvVxNYFhWqBiR8wGngMNjdxdEWxXCHXNIZK0hvHpDKkVA1ZLlc5eXIJ7USVTEheOzvH+TPzMMkp2j4nSgorznl1TmOzqZgEkm6k"
+    "k8lnPB4VnkzjgpLysPojOKwFwmLb4soLi1y+tELRnOJ4u5yvW1xcnsfQTSxNoVcr/OTOAX/ys89olCyshUWMxiK1ZptatcB4OCCJ"
+    "IyxDp2AaOI6GLhRPNnaoVSq885Wr7PeG7HeH9IYe3aHHQc+j3x/MCiKGxcQPiKIQRwBRwEJR8J0rZ/jSly+y/OICZuCTrXcwhMk0"
+    "mNLd6zHojphOIqIw4e4g5kYPPjvQeTTM8TOBfFouE4dxgDoMAhQCXYf5lslrF+v84Pe+z+//iz/ghRdLPL51i198cJdr6/v0B2Ne"
+    "mHPZOxjz0abPuNCitLzK/NIiRcckTWPSNEdTOYHvk6cx5aJNpeDiuhZzrTpSKh5vblMoWOzs7bN/0EflkmkUkmQSy3GwLYssz8my"
+    "jFKlTK1Z48KFVd556wXWVsuUWgbZaEz39i6jwZjugcfmVo/xOMDQYeLFXGjavLxaRhoGj4cZ4/io+P8sFzhKDXVoluDKKZcf/oO3"
+    "+Z3vvc6800N5E4LTJ6AfcnOrxy/Xe4xSgVVrYsyd5HJriSSNiIMRWp6AEKR5imFomLqG702YWBqXzp3ENA3sos2TJ1t8+NPbiMf7"
+    "WO0aZsmhtz9k4k/Jc8V0GpNqCcgMTShOr63y5a9e5eWzNU4XB7hOymSzw/6nm4yHHlJojAc+IkupOCZhlrMdReyFPsItMYwdciEQ"
+    "muJY0fhpNjiz/BqKtZbN916b57tfPs28fsDkr3/MeKfHolXgOy+dolFw+OBRl48nLmdOrXH5/EUsy6K7t8Pjbh9Tg3a7jiYU2cTH"
+    "Mi3QNHx/SpZlMzXzM5p+wlUPjFGPZHWJiV2ks3FAEqYo3SDNE5Sh4domulCsnWjx+tVLnFsrwf41VBIxfDQg2J1QrRfQDQONjMiE"
+    "aZix0fd5MA5Z74yIzITIWiTKZ4UQeVT4F0+TIYUhwLUEa4suv/OVVepPrvP4b/bwJlPyVJHkUwzT4lTVRZ1d4uzJlzCbiyRpxnAw"
+    "wPNGhElKJHOaacpyqUQw6rOlQvSyQxV48t6nlMo2JSU582jM17s28elF/gjojgLKmkmsm2S2gdJtHNemWHAQaYyKJtz+1TXCbpML"
+    "iwJzx8OeprTmGrTmKsg8xjA1PhzvcX1rSKcbsjdKGEcK17Epl4sUfI9xKI+dKgkMXSiaFY3llsV8w2SuZrKxNeBRt8Ngq8uJhQYn"
+    "T7SYqxfp9QPeu73P9WGOWx5S0W3SNGHY79MfDEinEUYUYvQ9rswvMn/lVf7w4UMe7uywari8Pshx0TGFRi2QEOf8srPNutPEEwoj"
+    "V8w168QGCMcizyXexEfLUx482ub23Sc0yw7ffXWFN2o5rWqR/SDlw3v73HvY4XE/4HHfY+RHmELDLdnshxHpxGPOHtOouAwmIXGS"
+    "orRZsmS4puDVNZe/+9YCpy+0EUoj7I3Z2A/ZHebcnfSZ70eszlWIgpjbPZ9HiUNrNCHTTQxDJ88z5GjMgj/limZwqlgidGwexjFb"
+    "wxHjSYCaq9GaL9DsT8m9kCzJiJOIg40O07qD3qygTANpGRQKFprrEHSHiKFHcb5BqGB3r8/W+oTyZIh1to7jmNzZH3Pj/gGd/THD"
+    "MCGaJTgUdUXLAf1Eg76fEwRjMltHaLOCyZENKLmCr1yq88N3TzH/8iq5tHn08zukfsowNbj35IDrWzsouUHJdSi25mksL+MWi0Rh"
+    "iJvlzEcxp+OUU0pwtd4gXF3i/y0afH7zFru7HSzH5lPLwG44vFE1SUYa5mDC4r7g3FTnYa4Iii6mEkyCgCIWxSBkse9zJjPxFubx"
+    "VU5tGuLvxzzpdMmDAC9MuNcZE6U5F5earLgGiZSkaUaJlFVToS0u8ukw46Pb+wRxfFj8EUd1DcOxBWfXGizWC8hBjtkoc/rkCtYk"
+    "YcEUvNousjsc89nWATtTReyUWTmxiJ5lRFtdnI09LgUxb7drOOfP8UG9yF8HPo92PbIoo1RtMvDGvHf7NtvNBh+fX+PkxRVeDWJK"
+    "T/aobmeIJCYJYyqui/R80r5Hrevx3ZFibn6Rf22aJGlGqVAkKVc58EbsbY8YhwkHk4D5ssulF9eYrxfIhyOkN6buGLw0V2PYajFc"
+    "H3F7LyGPdAZehFLZMwnIhWB3EvP5+gBZNqjXzrBUKJFNp0TjEQtFl7pZYL7Y5tZByIZQ5NOYpYM+F7bHLI5ymvUS4upFfmkZ/OlB"
+    "n9v9IVqSQSYIpaTuTViVOXmtyqPhmE4QEsy1GV5aw6kVKAjJ2emUpbtb9PeHWJrOVb3Ei6LASIOqbjKII5xCgfkTJkPHpt8bMlUB"
+    "kReAY3HqpfNcrumojZze5oRRlLGt22xMFZ0gxdKgYgksMTsbUIfZoTGZKj5+GNAdBkRscXJjyitayJPb23T3e5yer1IruSzVXDpe"
+    "zN3eGGc04nwmeSvWcYtV9s+0+Vm1wF9u7/G404csR6rZ+Z3MEl4R8G6lwY/rNfb3O/QPety3bPK1UxitGqM844LQeM1yCBMo5Tln"
+    "Sg4Fy+JRGOD7AXGuMJRAGAZupYKrNHwEpWlAueAymibs55JkFLA1DNgYxDBRjKSGHSVcqcC6r9hxBJ4piA+FwAhCxYMdyb2NHoPt"
+    "DV78+A6d1TZ93ycIAvqxolGNaRVNHhz4dCYGpXZMs9XG6UkCmXLLNfjxw00eHwwoOAVM12Aw9ihWSrSnijeUzrlynT+OQhIlcS0T"
+    "N5dEI4/9gy5+mrI0P4f+pZdZbTYpjKbYvoIgRZ/GdLb3COtV1DRmGvgUHIuCa+NaJmajRqteZufBJr4BQX/Mfi9hGue0oh7NNOFk"
+    "s4K10ma8ndKowTiExEufJkOQpikoqBcdXlmo8dJyk58/TLg7HuOlId7GCKEJpFNEq9fxpeJ+MmXNkBiTiO72AVuWhmFZVIoueS7R"
+    "BChd40qiWHUdOq0ykT8h8EKqc02qc3WMOGTt5n36tsEjXWd8Yp7TV86wjMaL63u0nvRpB7C2M+ChYXOQZozGPpqo0KqXiEsFItuk"
+    "ttTidLvM+ZLOpJDTLelUbYM5Q6AlMLCL3BcW7rhLq2nTnQiGXoJSAkMqhTfxKRdgodVgdb7Oar1A3TE536ry0mKN9ze63PcyHKdK"
+    "q1IlkYoHwBsFg9WJxPamZI0iyjDI85w0yTAMk1Ktypu5hqMJ/tjR2On4mJpOwXEZyRzd8/hHQ0FvrcJHRYtukpE5kg2Zsr9U4ZVa"
+    "ieW9Md/dztkLIjxydH12CpykimKxiJpMGPUGdExJ3k2YjMeYZFSNAuu5zX4sOMgUu/GE7YMBpt6iYOuziFCCISX0hyGmYVFqVzAM"
+    "DZXn2LrG2WaJd8/NYVom3kbA1C1i6QZxkrKRZRyULdZ8k2qQYOU5PgKJhlEoUNE0LkxClitVtg342B/j5Rn1UhFhGiTDIct7Xa6W"
+    "6ny8MIcquphhyuRgwE405XGtyJNSgbfmi7QKJzG6e8hpRMGyMUwLpekYpsVyq8ySqyGU4t7ekP2RR8nSGSTwII65N4jw8owoDAm6"
+    "Iy6cbeDa5uygJz/MBaIQ4tQg1w2maU6aK7TD5oRcmJydb1Af5PiJJI1joiwlR7JTqzN1LEqDMaU8ZypmRNm1Kk6vz5fvbTB64Sw3"
+    "LJu4P6bsOFi2zURJzgw9vtebIJcXuVHSWZ+G1MIcleVATrQx5paU7DfrnFxqE6cTilMfoWtUKmWKBYvRoM/pc3P8/tcuEu5sc/+e"
+    "wNkyCRKJb5iYcYyKQryhz3DsE0YpZzQTzTysDM2ywVlQ4AcxuwcJO47D1ZNtCq5FlEhqjSpanLFU85lOJbomGAcJGBpbwZRBMKWV"
+    "w3KpwlSDSeATTyecDBOuuHXeP+hzbZyDLjB0nVwqksmY9ijigtPivYvzrGchDHxiKUEHp2Tz5m4fmUl+2W7QebxF6vnoho5TdCgW"
+    "XcIwoNsfMmw5kKcstsoUphXaRPiRpOBY5GmB4uoynUyQbG/z0b1dIqkxTROkkqC0WUlMKUE4zRgMJeM5G2WaOI6JVBkSjUzAd147"
+    "zcvYfLY9xrsbk2WSfpYTmQZt18ROUqYiJwwjLgchb0mb9OQp1r0uB8MxWrEICKSlON33eS3VYWWeG7ZgMInRpjG5ZVCyDVxvwuuF"
+    "CrHl8NMkIgtDZJ5hWiaWZSFljpCSouvwZKvLX/zVr3jnTJNx32PgR9imQcnSEHnKN05UEZbNvpMSGi7jyCRNA+ThwYBx1GeXQZIK"
+    "QqkRZmBbJmmc0Rv75I7OVy/M08VhexghhIaS4CHo1svYroOUMSejGMsP+Nok4w3d4ed5wH1SkkxipCm6oWHoii+nJmew+LCiOJhM"
+    "iEYT4jDC0l3aQuelPY/KiZPcrRYIO49w0EEIdF3HMgxklmOaOo5j4fUD1jf6XKgV2J/orA8U5FOqTogWTDnrp6wULMw05+XVFh8/"
+    "8YmiGCkPCyLiqFtCAw0iKeh5IaYQuI7FlJxawaTb6XBjL+DuvQ7TYIpbKuNJxXXbZKtexZj6/GDkc3ISUxcGynB4/HiTfVvOeoeQ"
+    "GJpiMYk5V2rRzeHf9bbRSkXywGMyibB0CVrKt2SRPZny13GfeBwQ5zma0CgUCuiawHEc8iykNxix2KjytXeu0qw5GF7IVqhx6/4j"
+    "In8I05B7jzusuAb1Vo3yvE40DphMY5R6WhFSs4POWfuZxjSFe3tjTlYsLr+4xrnLK+zfecSfvfc5P7u/x1aoU2wtYmo6I+CDMMKK"
+    "E+qmTri2hHN+jcYoQj45YH4nZKVYxrcNRt6IWlrgu2mVC1WTD1zJ7iSmjEkwDcmTAHecUZmY5CsvcNvMuN3ZI5mGaJqGrhnEcUyS"
+    "RNSqZYqVOg9RNOYWeO2b71IPduh9/jn6osOSscD9J5JRVxEnkl92p4z3Dqj3DLb3E8IgB2HMQuHj7SWgE0mNJ+Mpl9bavPjmJZy5"
+    "Mj//8XXWRymiXKNsCxIFmhKoNMeLE1SeEdg2HzdqHLg2J2TO2mqVl1qX2BcppcGQhUBnYarxFaNEoE95KAMMwyTLNdB0cjLaQcLX"
+    "9Tp3NMWNeErsz4IVoQS5kiihUywUqVcKjMcTqrrgfFVjLp8wHQ6YdDosN3TOnVziUgXG4wqfd3w2P9vjbjdgwYnxgpw8fdYGd1QT"
+    "lEqQ5ooUDdVqsnLlHKWFGvc3DrgzDDn38jm+snyCe4+7XPv0CYYJYZai4hhNCIZScnN3n0/3ujia5Op8g2+fXsHe2+MNP+aHrSpa"
+    "boJd4+FoDy8coJ9oEOU5maZTlBqXVIEvlZf5V4MBn6cjTAmZbpBLiY6gWCpQq5bJ0oy7D55QSWPOGgHG9icMdob4vk9jtU1roUR9"
+    "MsE4WyO5uYNxewc0gWE7oKUosudrgijIgUxK7JLLua+8yYkzLbbvPeCn1zZZPrPCN15bpVSps1AoMJ9M6U8CbnVTJkrimjaGYRCO"
+    "PbI0xzc03o9i7o58yknKlUaFxy/Ms2A4OAcBJwOLi6HNT5KISEDmB7wRWrxdajNo2TzxIsbTiJLSUFKRZRmOU6ZStElCj8frPfb2"
+    "uphGihcl9LMYp5BzZq1Kba5EmEgm05h2tcw4l+xPY3wp0AwbTVOg8udPhhRg6BkrZ1f43u99k69Wc3be/5jbOx1wXN56ZZU2CTdu"
+    "3CEIdb7/znluXbvDxmCKYtYBagkTmWWgMsg0BsOEgR9Q1nUGpZjblmClWuZC0+BbV1ZoHDiY3jY/pIjuO5xRLmtGhfe6HYb5FMc0"
+    "EJkkCWNMy8TUBP5kQuxFyCDg3JxL5Cn+/LMdHgYhp4uCd15exBI5RpYiV8psDwK2u1PSDGzTxLQdEBmI+KgPxJgdn0qa7QYXL53h"
+    "3HyV7NZ7/O31u0SLS/zw6xdZLZv8+sY6n28MWV05gaUJ9kcBkyTFMG3IUsKJTy5z3IKFEJBMQkxdI5QpG5OcrTTlznjEg1YdWahz"
+    "UBCYgc7rCydYrIE9VZixRO6PCU2PsKBhGjaFkotju7QqBZTKqdcWufr2Gi18Prv2Gbced7hxJ2PT0UhQvN4ZsjxXRJsv8sGnHe52"
+    "QjTdpuTaRy3Ax5v/DVBouqLRbtNwKzy5dp0PbnxGTxq888IZXjy7zOatB3x4r0uzXuFMzeXzm4/56d0OO7FOo12kXXTRNEWc5iRK"
+    "Y5pk5FmOZhhkUmJpAi2ThH2P+0HM0Ooj4wRpWny6WCFzyzh9n9qex+WogRh0GMuU9lyB5lwL1ylQMnIKls1rr1zld7/zVazOJ5z0"
+    "d2nGPpuJw36c8ePruzw0c14938BervOTuyPuHYQow6Fgl/CDKVGSPtf7q+ta60dCF7iOiaknjAYdDryA7768xrurTR7d2eT9u1vo"
+    "ts3ZZgEnj3jSGfLJ1pBICi4vN/m9r13g93/wJS60CnhdHy+UVGpFoigCBUIzSLOUPEvJM4nnB/hJArrJg8mIO70uj2SEM1/n/OIS"
+    "fzPukFccTs23KbkuKws1dra2Wa27fPfSEs7eYyYPPyXs9dBzSbtocmaxhIVGZxhy/cE+H1zfYjxM8fwpueVglWr0Bj7jcU6ai2ed"
+    "orMWdkhy6I8DpmEX29AoKMn2vQf8yScbuK0GX3v1DBVD0R+OcHRJ3VIszbf41tsv8vKlZczpmHYe8e6CQUMJPhhklFwHz58SBFOU"
+    "pqGLWcdvLBVZlsM0IJQZe6MhhqkzPJWxPy8pLbc5KTIW52cNVd3OHslkBKHFg7s3+GRzm2Lmzw5VbZ2mpVGtWlyozDOZK7C1Jbiz"
+    "NUBWSnzmGAxECWmUiaOALJPP9e0aHObFcZoShjpWkjGJM371YI9PEp+bmwPeqpSw4pgs19A1k1YJTs2XOf3aGa68fBaVxDy5tUnF"
+    "UMyXwM0mDPoZVq3G3MI8VS2DIODBIMKLY2Qm0ZQkS2Jkrph4AUITrFf6+HpOZzRk7E/oeQH1Uomk2+HbV5fIk5z/7T++T28woGWZ"
+    "VAsWjmVQME3a5RJXrrzEm+ebvNly+Gwt4uOJ4MNbG2wMxuQqYxT65NJEYB4hcOQGg+GIqWkyV7PY7vr85TSg7cJ8uUBZSO492KXd"
+    "qrO2WCXJEi6/sMbaxRVUELB9Zws906m0HK7td/lw2yNTFo6u8ZU3r/D1pmDv5if8r17EcKqwTQ3HcdB1DT+IKFVKlEsl5ptV9Cxj"
+    "49e3mXSHbGsaqQbnzs7x5T/4Oj++9oh//4t16ujPWrHFbAhDuRavaUv8wetrfGv+HGJO58YHd3iwMWS6P0RoAlcqcurkooqGgeAo"
+    "EBKkiSSZJqgyZJpBECecLRt87VSTl5fLfLIbEO33qbs6drnAC6cXMCYBD249pHcw5txSk3uPRqzvejjFEi/M17lwfoXvna9Rnw65"
+    "HQQITXL57BKN+qyqVNBz3lhp0hmHrA9CproOwzH/RC/zZrHMnOvyi+mQ/3mjz//4f/wN6wdjLgqH/6l+CplnBHlGw7QB+Ik/4P/6"
+    "q1/yp3WLub//Te4+3OWvPrrN1wYp/2X9NEKDP/P7/NtEY1/Io0GIo1BYSUEQ5vSnCqNQoZCbnGrZvLY2j2NI6gUdEwlkpK5Lw7bw"
+    "+x7ZJKTpaJh5zJOdA0wkb51pIkyHakWj5O/z5NEW1x8dYEqbb65VWWmVubvvMckEb19s0NsbsLe9x/Y4ZtnReCgS3tZd3iw3mTdM"
+    "/urA46//9jaaFPwLu8l3yjU+8YY8yWNOmxZrToWKlPzRcJ0PPr3Hibk224867Ozs42Y6b9glUl3wv/sHTNF+s1dYHPbfBwn0Q52F"
+    "E3UKlBC2JEUjnCacbzizYoaAStklnEwYDH1sy6RuW3j+lFrBYrXk0HQNMgm5irh/5yG//nyDJwcTanMOL9d0lt2Yg3iEF+uYLoST"
+    "HrbX5ZVag8VGkT/MfRx/wqvFMm3D4ffdOtf8kJO6wffdCsM04t9Oe1yPJvxDofhvrSLzjkvFsLh1f5OP8l+iCx2VSzLNZJwn7GQZ"
+    "P018JqqOEPqsFVDjaDAQBWRSI0xtXLuIVarz2Nf46d0OT3o+TVsjV4r9IKGcZQz3ehzs7RF5A3rDEff2x5xbXuTi0gKpmrW9tW3B"
+    "pw93uLUzZmG+xVK7SL1sI3RI0gRdg7xe40Z3yolqgf/++1d5++UzzFWLfJj7/DgYUtA0vlOqc9Z0+KpT5U27zPvBmD9NPN5TMR8m"
+    "AWGeUDVs2rpFOvQ46HropovQdS7ZBWqazr00IEEBDijziOlZh8hRV7VAKoXQFdVaBYDN7V36Ex8vzshMG8u0mAw91jf7CCmpWBpB"
+    "GNPxE+Iko1atUCiV6Q09vEnARw/2WV45wQ+/fRVNKc6db6MbgvuPOgRxwquvr/Hw/jaP1zuM45Sd7ggrCbk18PAmCe+6FdqmQ1Po"
+    "vGOXGCjF/+Dt8EDGpAoWhcHbVok5w0bInAfRlB2h0CybTr/HP7fqrBo2f+gfcC0NSbUqmrBnAIhjADzrCVakeYrtmGgoxsMR/cmI"
+    "MJecbtc4Vy/Q7Y/ZGU4pWTqTacTW0GdtvsJ0GjIMEqSCsRfw0YMd/Aza8y2aJZMTrqBwco0PNz0e3H7I5cUiZ195mQ9ubnLz802m"
+    "05Q0jHhlrkQq4NYowI8TrhYqXLaL5FnO/xl0+X/iMWVHo+HaxEKR5ZKvOBVOaAbXk4BrSYAWJ3w50/lnhQaPsoj/xe/R1QogyoA+"
+    "8yFHXWNKoaRCHjYbR2HOfndMlOS0W/MYukFBgzI5Rhoh0wRkikpiesMJkyjktdUqF+YKjPs9Ort76EryqDNivloi8QP+5me/phyN"
+    "SWOD9+6Pubs75kzNwYxgr5+RCoeVep26aVLQNS7Vy0xKGv9mOuAgT7FMm50849fhBIRgtVriXKPEviH5o3DEQKa0TZuaaUGSko/G"
+    "/FdWjVOaya+SCfeVQoo6mrCem5g4coNPh6YUEMcQTFKMpSInFuYp5z3O1XVUknDzkc+eN5vbyU2o2IJ2sUTF1HBqLnqeY9kWmdCp"
+    "F0xapsDWMsIoYHe7y6nFTWRvn64XMh5MUQ/vkQ8HNKtVTi802el0uL7V55ePD9gb+JwVJkY+G2JsGAYnDAddJczXi2hJTp7mxFJj"
+    "mMQsFxzqhokJlIXOBbvARhZzMw5QaKAspBIcbxI68gLiWCelUpAkGZ1hQNHRqZk17CIULB0zz5COTqVgs+Mn3B9OMV0bw97jXLtC"
+    "rVRA12GzP2UwCfnb8Q6vrzQ4s9jiY99gvNVjNOiTTQOCIKSbCDwp2BqP+fDxDtu7+3hBwPX9EcuJwX9XbFNVQJpwxizwVbfCH07G"
+    "rHc9mtpsVDpBsZlGXFJlvmNX2bCmmAgWdZN/Ex3wszRFiApCHAZQ6umorZrZgC+OljwdhgzTlGkcoxk6SmVEcYiOola0QRNc3x3x"
+    "q+0RW8OQJ/2A/jRhkmTseyF3dgZ8utFjveeDpmGYBrf2p2x2R9x4sIMt4OqL53jktvng9mM6G1uM/Snb/THrfZ/cT/nHVoN/VGry"
+    "78IhQZ6xZjpUdIMnScTtwMdwDAq2xShOSKXiJbPIRcNhQWic1E2qusG/DnvcSBVCtNCE8dwA6LGRmaeDyOJoUFpKRRREDEWObbpE"
+    "4ZSHcszLbYs3Vprsj6esj0K6kxglFINpxJ435W6nRKNoEcUJYZSiI3jQ9+mMp4gwYT3PeNgLePXsKmFtkWujmMHYQ0wDEn02b7wX"
+    "JLyU6XynVCLSNP5VcMDfMctctgqsmQ7/zK7zUeojHYsly2LPm/InyYR/moWcNW0u2AW8LGMjiRikKWAihHUo3eo5G/D/AZ0uEz5f"
+    "j0vIAAAAAElFTkSuQmCC"
+)
+
+# Icone final escolhido por Rafael (realista do meio de cima, XV em destaque).
+ICON_PNG_B64 = (
+    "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"
+)
+
+
+def stone_tier(raw):
+    n = norm(raw)
+    tier = first_number([r"waystone\s*\(tier\s*(\d+)\)", r"pedra-guia\s*\(nivel\s*(\d+)\)",
+                         r"tier\s*(\d+)", r"nivel\s*(\d+)\s*\)"], n)
+    return int(tier) if tier else 0
+
+
+def roman(num):
+    table = [(10, "X"), (9, "IX"), (5, "V"), (4, "IV"), (1, "I")]
+    out = ""
+    for value, glyph in table:
+        while num >= value:
+            out += glyph
+            num -= value
+    return out or "?"
+
+
+def stone_attributes(raw):
+    """Nome, nivel e linhas de atributos da pedra copiada (para hover/clique)."""
+    lines = [ln.strip() for ln in (raw or "").splitlines() if ln.strip()]
+    skip_prefix = ("item class:", "classe do item:", "rarity:", "raridade:")
+    body = [ln for ln in lines if not norm(ln).startswith(skip_prefix)
+            and set(ln) != {"-"}]
+    name = body[0] if body else "Pedra-guia"
+    tier = stone_tier(raw)
+    attrs = []
+    for ln in body[1:]:
+        if re.search(r"waystone\s*\(tier|pedra-guia\s*\(nivel", norm(ln)):
+            continue
+        if "map device" in norm(ln) or "dispositivo de mapas" in norm(ln):
+            continue
+        attrs.append(ln)
+    return {"name": name, "tier": tier, "roman": roman(tier), "attrs": attrs}
+
+
+TOOLTIP_PT = [
+    ("Monster Level:", "Nível dos Monstros:"),
+    ("Revives Available:", "Renascimentos Disponíveis:"),
+    ("Item Rarity:", "Raridade de Itens:"),
+    ("Pack Size:", "Tamanho dos Grupos:"),
+    ("Monster Rarity:", "Raridade dos Monstros:"),
+    ("Monster Effectiveness:", "Efetividade dos Monstros:"),
+    ("Waystone Drop Chance:", "Chance de Pedra-Guia:"),
+    ("Item Level:", "Nível do Item:"),
+    ("Corrupted", "Corrompido"),
+]
+
+
+def tooltip_line(line):
+    out = line
+    for en, pt_ in TOOLTIP_PT:
+        out = out.replace(en, pt_)
+    return out.replace(" (augmented)", "").replace(" (aumentado)", "")
+
+
+def main():
+    import base64
+    import tkinter as tk
+
+    _settings0 = load_settings()
+    theme_name = os.environ.get("MESTRE_THEME") or _settings0.get("theme") or DEFAULT_THEME
+    if theme_name not in THEMES:
+        theme_name = DEFAULT_THEME
+    THEME = THEMES[theme_name]
+    BG, PANEL, PANEL2 = THEME["bg"], THEME["panel"], THEME["panel2"]
+    GOLD, CREAM, MUTED = THEME["accent"], THEME["cream"], THEME["muted"]
+    BORDER, BAR, BTN = THEME["border"], THEME["bar"], THEME["btn"]
+    BTN_ACTIVE, TAB_BG, TAB_ACTIVE = THEME["btn_active"], THEME["tab_bg"], THEME["tab_active"]
+    ACCENT_LIGHT, TIP_BG = THEME["accent_light"], THEME["tip"]
+    ROW_SEL, SCORE_FG, BALL_BG = THEME["row_sel"], THEME["score_fg"], THEME["ball"]
+    GREEN, AMBER, RED = "#7fc96b", "#e8c84a", "#e06c5a"
+    FONT = "Segoe UI"
+    KEY = "#010203"  # cor-chave de transparencia no Windows
+    SLOTS = 10
+
+    root = tk.Tk()
+    root.title("Mestre Farm")
+    root.overrideredirect(True)
+    root.attributes("-topmost", True)
+    root.configure(bg=KEY)
+    try:
+        root.attributes("-transparentcolor", KEY)
+    except Exception:
+        pass
+    root.geometry("64x64+40+40")
+
+    capture = StoneCapture(SLOTS)
+    capture_tablets = StoneCapture(SLOTS, kind="tablet")
+    settings = load_settings()
+    saved_objective = settings.get("objective")
+    if saved_objective == "Moedas (Divine/Exalted)":
+        saved_objective = OBJECTIVES[0]
+    clipboard_gate = ClipboardGate()
+    state = {"selected": None, "panel_open": False,
+             "objective": saved_objective if saved_objective in OBJECTIVES else OBJECTIVES[0],
+             "profile": settings.get("profile") if settings.get("profile") in PROFILES else PROFILES[0],
+             "archetype": settings.get("archetype") if settings.get("archetype") in ARCHETYPES else "Genérico",
+             "ranked": [], "ranked_tablets": [], "tab": "Pedras",
+             "selected_tablet": None, "update": None, "update_busy": False}
+    try:
+        stone_img = tk.PhotoImage(data=STONE_PNG_B64)
+        stone_small = stone_img.subsample(2, 2)  # 64 -> 32px
+    except Exception:
+        stone_img = stone_small = None
+    try:
+        icon_img = tk.PhotoImage(data=ICON_PNG_B64)
+        root.iconphoto(True, icon_img)
+    except Exception:
+        icon_img = None
+
+    # ---------- icone pequeno arrastavel ----------
+    icon = tk.Canvas(root, width=64, height=64, bg=KEY, highlightthickness=0, cursor="hand2")
+    icon.pack(fill="both", expand=True)
+    drag = {"x": 0, "y": 0, "moved": False}
+
+    def draw_icon():
+        icon.delete("all")
+        ring = GREEN if capture.complete else GOLD
+        if icon_img is not None:
+            icon.create_image(32, 32, image=icon_img)
+            icon.create_oval(2, 2, 62, 62, outline=ring, width=2)
+        else:
+            icon.create_oval(3, 3, 61, 61, fill=BAR, outline=ring, width=3)
+            icon.create_text(32, 24, text="XV", fill=GOLD, font=(FONT, 13, "bold"))
+        icon.create_rectangle(14, 48, 50, 62, fill=BAR, outline=ring, width=1)
+        icon.create_text(32, 55, text=f"{capture.count}◆{capture_tablets.count}",
+                         fill=GREEN if capture.complete else CREAM,
+                         font=(FONT, 9, "bold"))
+        if state.get("update"):
+            icon.create_oval(46, 2, 62, 18, fill="#e06c5a", outline="#ffffff", width=2)
+            icon.create_text(54, 10, text="⬆", fill="#ffffff", font=(FONT, 9, "bold"))
+
+    # ---------- telinha compacta ----------
+    panel = tk.Toplevel(root)
+    panel.title("Mestre Farm — Pedras")
+    panel.overrideredirect(True)
+    panel.attributes("-topmost", True)
+    panel.configure(bg=BG, highlightbackground=BORDER, highlightthickness=1)
+    panel.geometry("460x776+116+20")
+    panel.withdraw()
+
+    bar = tk.Frame(panel, bg=BAR)
+    bar.pack(fill="x")
+    title = tk.Label(bar, text="⚒ MESTRE FARM", bg=BAR, fg=GOLD,
+                     font=(FONT, 11, "bold"), padx=9, pady=5)
+    title.pack(side="left")
+    def quit_app():
+        """Fecha o aplicativo inteiro (ícone + telinha)."""
+        try:
+            save_settings(settings)
+        except Exception:
+            pass
+        root.destroy()
+
+    # X bem visível: fecha o app. O "—" só esconde a telinha (ícone fica).
+    close_btn = tk.Button(bar, text="✕", command=quit_app,
+                          bg="#8c2f26", fg="#ffffff", relief="flat", cursor="hand2",
+                          activebackground="#b03a2e", activeforeground="#ffffff",
+                          font=(FONT, 13, "bold"), padx=12, pady=2)
+    close_btn.pack(side="right", padx=(2, 6), pady=5)
+    hide_btn = tk.Button(bar, text="—", command=lambda: toggle_panel(False),
+                         bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
+                         activebackground=BTN_ACTIVE, font=(FONT, 11, "bold"), padx=10, pady=3)
+    hide_btn.pack(side="right", padx=2, pady=5)
+    update_btn = tk.Button(bar, text="↻", bg=BTN, fg=GOLD, relief="flat",
+                           cursor="hand2", activebackground=BTN_ACTIVE,
+                           activeforeground="#ffffff", font=(FONT, 12, "bold"),
+                           padx=9, pady=2)
+    update_btn.pack(side="right", padx=2, pady=5)
+    layout_lbl = tk.Label(bar, text=f"v{APP_VERSION}", bg=BAR, fg=MUTED,
+                          font=(FONT, 10, "bold"), padx=6, pady=7)
+    layout_lbl.pack(side="right")
+
+    tabbar = tk.Frame(panel, bg=TAB_BG, highlightbackground=BORDER, highlightthickness=1)
+    tabbar.pack(side="bottom", fill="x", padx=10, pady=(0, 8))
+    tab_btns = {}
+    for name in ("Pedras", "Tablets", "Opções"):
+        b = tk.Button(tabbar, text=name, relief="flat", cursor="hand2",
+                      activebackground=BTN_ACTIVE, activeforeground=ACCENT_LIGHT,
+                      font=(FONT, 10, "bold"), padx=8, pady=4)
+        b.pack(side="left", expand=True, fill="x", padx=2, pady=2)
+        tab_btns[name] = b
+
+    content = tk.Frame(panel, bg=BG, padx=10, pady=7)
+    content.pack(fill="both", expand=True)
+
+    msg = tk.Label(content, text="Copie as pedras que você tem na sua bag",
+                   bg=BG, fg=CREAM, anchor="w", justify="left", wraplength=430,
+                   font=(FONT, 11, "bold"))
+    msg.pack(fill="x")
+
+    # Chips de tipo de farm visiveis (mockup compacto); "+" guarda os demais.
+    tk.Label(content, text="TIPO DE FARM / OBJETIVO", bg=BG, fg=GOLD,
+             anchor="w", font=(FONT, 9, "bold")).pack(fill="x", pady=(6, 2))
+    obj_row = tk.Frame(content, bg=BG)
+    obj_row.pack(fill="x")
+    objective_var = tk.StringVar(value=state["objective"])
+    chip_defs = [("Moedas", OBJECTIVES[0]), ("Itens raros", OBJECTIVES[4]),
+                 ("Únicos", OBJECTIVES[5]), ("Ritual", OBJECTIVES[6]),
+                 ("Fenda", OBJECTIVES[7])]
+    chip_btns = {}
+    chip_colors = {}
+    for _i, (label, objective) in enumerate(chip_defs):
+        chip_colors[objective] = CHIP_COLORS[_i % len(CHIP_COLORS)]
+        b = tk.Button(obj_row, text=label, relief="flat", cursor="hand2",
+                      activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                      font=(FONT, 10, "bold"), padx=9, pady=4,
+                      command=lambda o=objective: objective_var.set(o))
+        b.pack(side="left", padx=(0, 5))
+        chip_btns[objective] = b
+    more_btn = tk.Menubutton(obj_row, text="+", relief="flat", cursor="hand2",
+                             bg=BTN, fg=GOLD, activebackground=BTN_ACTIVE,
+                             activeforeground="#ffffff",
+                             font=(FONT, 11, "bold"), padx=9, pady=3)
+    more_menu = tk.Menu(more_btn, tearoff=0, bg=TAB_BG, fg=CREAM,
+                        activebackground=TAB_ACTIVE, activeforeground="#ffffff",
+                        font=(FONT, 10))
+    for objective in OBJECTIVES:
+        if objective not in chip_btns:
+            more_menu.add_command(
+                label=objective,
+                command=lambda o=objective: objective_var.set(o))
+    more_btn.configure(menu=more_menu)
+    more_btn.pack(side="left")
+
+    def draw_chips():
+        for objective, b in chip_btns.items():
+            active = objective_var.get() == objective
+            color = chip_colors.get(objective, GOLD)
+            b.configure(bg=color if active else BTN,
+                        fg="#14100a" if active else color)
+        more_active = objective_var.get() not in chip_btns
+        more_btn.configure(bg=TAB_ACTIVE if more_active else BTN,
+                           fg="#ffffff" if more_active else GOLD)
+
+    draw_chips()
+
+    counter = tk.Label(content, text=f"0/{SLOTS} pedras", bg=BG, fg=GOLD,
+                       anchor="w", font=(FONT, 11, "bold"))
+    status = tk.Label(content, text="Ctrl+C numa pedra: ela entra na bolinha já ordenada.",
+                      bg=BG, fg=MUTED, anchor="w", justify="left", wraplength=430,
+                      font=(FONT, 9))
+    status.pack(fill="x", pady=(4, 1))
+
+    # Layout C: grade 5x2 de bolinhas grandes + tablets embaixo.
+    stones_head = tk.Label(content, bg=BG, fg=GOLD, anchor="w",
+                           font=(FONT, 10, "bold"),
+                           text="PEDRAS — 10 bolinhas, melhor → pior "
+                                "(esq. p/ dir., cima p/ baixo)")
+    stones_head.pack(fill="x", pady=(5, 2))
+    stones_frame = tk.Frame(content, bg=BG)
+    stones_frame.pack(fill="x")
+    tablets_head = tk.Label(content, bg=BG, fg=GOLD, anchor="w",
+                            font=(FONT, 10, "bold"),
+                            text="TABLETS — melhores primeiro, com a pedra indicada")
+    tablets_head.pack(fill="x", pady=(6, 2))
+    tablets_frame = tk.Frame(content, bg=BG)
+    tablets_frame.pack(fill="x")
+    options_frame = tk.Frame(content, bg=BG)
+
+    def make_rows(parent):
+        made = []
+        for idx in range(SLOTS):
+            row = tk.Frame(parent, bg=PANEL, highlightbackground=BORDER,
+                           highlightthickness=1, cursor="hand2")
+            row.pack(fill="x", pady=1)
+            ball = tk.Canvas(row, width=24, height=24, bg=PANEL, highlightthickness=0)
+            ball.pack(side="left", padx=4, pady=1)
+            pos_lbl = tk.Label(row, text=f"{idx + 1}ª", width=4, bg=PANEL, fg=MUTED,
+                               font=(FONT, 11, "bold"))
+            pos_lbl.pack(side="left")
+            texts = tk.Frame(row, bg=PANEL)
+            texts.pack(side="left", fill="x", expand=True)
+            name_lbl = tk.Label(texts, text="—", bg=PANEL, fg=MUTED, anchor="w",
+                                font=(FONT, 11))
+            name_lbl.pack(side="left", pady=3)
+            sub_lbl = tk.Label(texts, text="", bg=PANEL, fg=MUTED, anchor="w",
+                               font=(FONT, 10))
+            sub_lbl.pack(side="left", padx=(8, 0), pady=3)
+            score_lbl = tk.Label(row, text="", width=7, bg=PANEL, fg=MUTED,
+                                 font=(FONT, 10, "bold"), padx=4, pady=2)
+            score_lbl.pack(side="right", padx=4)
+            made.append({"frame": row, "ball": ball, "pos": pos_lbl, "texts": texts,
+                         "name": name_lbl, "sub": sub_lbl, "score": score_lbl,
+                         "capture_index": None})
+        return made
+
+    def make_balls(parent):
+        """Grade 5x2 de bolinhas grandes (Layout C)."""
+        made = []
+        for idx in range(SLOTS):
+            cell = tk.Frame(parent, bg=BG, width=84, cursor="hand2")
+            cell.grid(row=idx // 5, column=idx % 5, padx=1, pady=1, sticky="n")
+            ball = tk.Canvas(cell, width=56, height=56, bg=BG,
+                             highlightthickness=0)
+            ball.pack()
+            badge = tk.Label(cell, text="", bg=BG, fg=SCORE_FG, width=7,
+                             font=(FONT, 10, "bold"), padx=3, pady=1)
+            badge.pack(pady=(1, 0))
+            name_lbl = tk.Label(cell, text="aguardando", bg=BG, fg=MUTED,
+                                width=11, font=(FONT, 9))
+            name_lbl.pack()
+            made.append({"frame": cell, "ball": ball, "badge": badge,
+                         "name": name_lbl, "capture_index": None})
+        return made
+
+    rows = make_balls(stones_frame)
+    tablet_rows = make_rows(tablets_frame)
+
+    attr_box = tk.Frame(content, bg=PANEL, highlightbackground=BORDER, highlightthickness=1)
+    attr_box.pack(fill="both", expand=True, pady=(4, 0))
+    attr_text = tk.Text(attr_box, wrap="word", bg=PANEL, fg=CREAM, relief="flat",
+                        font=(FONT, 9), padx=8, pady=3, width=52, height=2)
+    attr_text.pack(fill="both", expand=True)
+    attr_text.tag_configure("head", foreground=GOLD, font=(FONT, 11, "bold"))
+    attr_text.tag_configure("muted", foreground=MUTED)
+    attr_text.tag_configure("verde", foreground=GREEN, font=(FONT, 11, "bold"))
+    attr_text.tag_configure("amarelo", foreground=AMBER, font=(FONT, 11, "bold"))
+    attr_text.tag_configure("vermelho", foreground=RED, font=(FONT, 11, "bold"))
+
+    clear_btn = tk.Button(content, text="Limpar / recomeçar", relief="flat", cursor="hand2",
+                          bg=GOLD, fg="#14100a", activebackground=ACCENT_LIGHT,
+                          activeforeground="#14100a", font=(FONT, 12, "bold"), pady=8)
+    clear_btn.pack(fill="x", pady=(4, 0))
+
+    tip = {"win": None}
+
+    def hide_tip():
+        if tip["win"] is not None:
+            tip["win"].destroy()
+            tip["win"] = None
+
+    def ranked_item(capture_index):
+        for item in state["ranked"]:
+            if item["capture_index"] == capture_index:
+                return item
+        return None
+
+    def show_attrs(capture_index):
+        item = ranked_item(capture_index)
+        if item is None:
+            return
+        info = stone_attributes(capture.raws[capture_index])
+        state["selected"] = capture_index
+        attr_text.configure(state="normal")
+        attr_text.delete("1.0", "end")
+        attr_text.insert("end", f"{item['position']}ª de {capture.count} — {info['name']}\n", "head")
+        attr_text.insert("end", f"Nota {item['score']}/100 · {pt(item['verdict'])}"
+                                f"  (para: {state['objective']})\n", item["color_name"])
+        attr_text.insert("end", f"Pedra-guia nível {info['tier']} ({info['roman']})\n", "muted")
+        for reason in item.get("reasons", [])[:4]:
+            attr_text.insert("end", f"✓ {pt(reason)}\n")
+        for warning in item.get("warnings", [])[:4]:
+            attr_text.insert("end", f"⚠ {pt(warning)}\n")
+        attr_text.insert("end", "\nAtributos:\n", "muted")
+        for ln in info["attrs"]:
+            attr_text.insert("end", f"• {tooltip_line(ln)}\n")
+        attr_text.configure(state="disabled")
+        draw_rows()
+
+    def show_tip(capture_index, event):
+        item = ranked_item(capture_index)
+        if item is None:
+            return
+        hide_tip()
+        info = stone_attributes(capture.raws[capture_index])
+        win = tk.Toplevel(panel)
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.configure(bg=TIP_BG, highlightbackground=item["color"], highlightthickness=1)
+        tk.Label(win, text=info["name"], bg=TIP_BG, fg=GOLD, anchor="w",
+                 font=(FONT, 11, "bold"), padx=10, pady=4).pack(fill="x")
+        tk.Label(win, text=f"Pedra-Guia (Nível {info['tier']}) · {item['position']}ª de "
+                           f"{capture.count} · nota {item['score']}/100",
+                 bg=TIP_BG, fg=item["color"], anchor="w",
+                 font=(FONT, 10, "bold"), padx=10).pack(fill="x")
+        tk.Label(win, text=f"{pt(item['verdict'])} — para {state['objective']}",
+                 bg=TIP_BG, fg=CREAM, anchor="w", wraplength=320,
+                 font=(FONT, 9), padx=10).pack(fill="x")
+        for ln in info["attrs"][:14]:
+            txt = tooltip_line(ln)
+            color = "#e06c5a" if txt == "Corrompido" else (
+                CREAM if ":" in txt else "#8ab6e8")
+            tk.Label(win, text=txt, bg=TIP_BG, fg=color, anchor="w",
+                     justify="left", wraplength=320, font=(FONT, 9),
+                     padx=10).pack(fill="x")
+        tk.Frame(win, bg=TIP_BG, height=6).pack(fill="x")
+        win.update_idletasks()
+        x = max(0, min(event.x_root - 120, panel.winfo_screenwidth() - win.winfo_reqwidth() - 8))
+        y = event.y_root + 22  # abaixo da linha, igual tooltip do jogo
+        if y + win.winfo_reqheight() > panel.winfo_screenheight() - 8:
+            y = max(0, event.y_root - win.winfo_reqheight() - 10)
+        win.geometry(f"+{x}+{y}")
+        tip["win"] = win
+
+    def draw_rows():
+        stones_head.configure(
+            text="PEDRAS \u2014 10 bolinhas, melhor \u2192 pior "
+                 f"(esq. p/ dir., cima p/ baixo) \u00b7 {capture.count}/{SLOTS}")
+        for idx, row in enumerate(rows):
+            ball = row["ball"]
+            ball.delete("all")
+            if idx < len(state["ranked"]):
+                item = state["ranked"][idx]
+                row["capture_index"] = item["capture_index"]
+                info = stone_attributes(item["raw"])
+                selected = state["selected"] == item["capture_index"]
+                ball.create_oval(3, 3, 53, 53, fill=BALL_BG,
+                                 outline=item["color"],
+                                 width=3 if selected else 2)
+                if stone_small is not None:
+                    ball.create_image(28, 25, image=stone_small)
+                ball.create_rectangle(15, 41, 41, 54, fill=BG, outline="")
+                ball.create_text(28, 47, text=info["roman"],
+                                 fill=item["color"], font=(FONT, 8, "bold"))
+                row["badge"].configure(
+                    text=f"{item['position']}\u00aa \u00b7 {item['score']}",
+                    bg=item["color"], fg=SCORE_FG)
+                nome = info["name"]
+                row["name"].configure(
+                    text=nome if len(nome) <= 13 else nome[:12] + "\u2026",
+                    fg=CREAM, font=(FONT, 9, "bold" if idx == 0 else "normal"))
+            else:
+                row["capture_index"] = None
+                ball.create_oval(4, 4, 52, 52, fill=PANEL, outline=BORDER,
+                                 width=1)
+                ball.create_text(28, 28, text=str(idx + 1), fill=MUTED,
+                                 font=(FONT, 13, "bold"))
+                row["badge"].configure(text="", bg=BG, fg=MUTED)
+                row["name"].configure(text="aguardando", fg=MUTED,
+                                      font=(FONT, 9))
+
+    for row in rows:
+        for wd in (row["frame"], row["ball"], row["badge"], row["name"]):
+            wd.bind("<Button-1>", lambda e, r=row: r["capture_index"] is not None
+                    and show_attrs(r["capture_index"]))
+            wd.bind("<Enter>", lambda e, r=row: r["capture_index"] is not None
+                    and show_tip(r["capture_index"], e))
+            wd.bind("<Leave>", lambda e: hide_tip())
+
+    TABLET_COLORS = {"irradiated": "#e8b45a", "breach": "#e06c5a", "abyss": "#4ab8a8",
+                     "delirium": "#8ab6e8", "ritual": "#b48ae8", "expedition": "#7fc96b",
+                     "overseer": "#e88a4a", "temple": "#c9b48c", "unknown": "#c9b48c"}
+
+    def ranked_tablet(capture_index):
+        for item in state["ranked_tablets"]:
+            if item["capture_index"] == capture_index:
+                return item
+        return None
+
+    def tablet_assignment_text(item):
+        if item.get("assigned_stone_position"):
+            return (f"→ vai na {item['assigned_stone_position']}ª pedra "
+                    f"({item['assigned_stone_name']})")
+        if state["ranked"]:
+            return "sobra: sem slot nas pedras copiadas — guardar/vender"
+        return "copie pedras para eu indicar onde ela combina"
+
+    def show_tablet_attrs(capture_index):
+        item = ranked_tablet(capture_index)
+        if item is None:
+            return
+        info = stone_attributes(capture_tablets.raws[capture_index])
+        state["selected_tablet"] = capture_index
+        attr_text.configure(state="normal")
+        attr_text.delete("1.0", "end")
+        attr_text.insert("end", f"{item['position']}ª de {capture_tablets.count} — "
+                                f"{info['name']}\n", "head")
+        attr_text.insert("end", f"Nota {item['score']}/100 · combinação "
+                                f"{item['combo_score']}/100 · {pt(item['verdict'])}\n",
+                         item["color_name"])
+        attr_text.insert("end", tablet_assignment_text(item) + "\n", "muted")
+        for reason in item.get("reasons", [])[:4]:
+            attr_text.insert("end", f"✓ {pt(reason)}\n")
+        for warning in item.get("warnings", [])[:4]:
+            attr_text.insert("end", f"⚠ {pt(warning)}\n")
+        attr_text.insert("end", "\nAtributos:\n", "muted")
+        for ln in info["attrs"]:
+            attr_text.insert("end", f"• {tooltip_line(ln)}\n")
+        attr_text.configure(state="disabled")
+        draw_tablet_rows()
+
+    def show_tablet_tip(capture_index, event):
+        item = ranked_tablet(capture_index)
+        if item is None:
+            return
+        hide_tip()
+        info = stone_attributes(capture_tablets.raws[capture_index])
+        win = tk.Toplevel(panel)
+        win.overrideredirect(True)
+        win.attributes("-topmost", True)
+        win.configure(bg=TIP_BG, highlightbackground=item["color"], highlightthickness=1)
+        tk.Label(win, text=info["name"], bg=TIP_BG, fg=GOLD, anchor="w",
+                 font=(FONT, 11, "bold"), padx=10, pady=4).pack(fill="x")
+        tk.Label(win, text=f"{item['position']}ª de {capture_tablets.count} · nota "
+                           f"{item['score']}/100 · combinação {item['combo_score']}/100",
+                 bg=TIP_BG, fg=item["color"], anchor="w",
+                 font=(FONT, 10, "bold"), padx=10).pack(fill="x")
+        tk.Label(win, text=tablet_assignment_text(item), bg=TIP_BG, fg=CREAM,
+                 anchor="w", wraplength=320, font=(FONT, 9), padx=10).pack(fill="x")
+        for ln in info["attrs"][:14]:
+            txt = tooltip_line(ln)
+            color = "#e06c5a" if txt == "Corrompido" else (
+                CREAM if ":" in txt else "#8ab6e8")
+            tk.Label(win, text=txt, bg=TIP_BG, fg=color, anchor="w",
+                     justify="left", wraplength=320, font=(FONT, 9),
+                     padx=10).pack(fill="x")
+        tk.Frame(win, bg=TIP_BG, height=6).pack(fill="x")
+        win.update_idletasks()
+        x = max(0, min(event.x_root - 120, panel.winfo_screenwidth() - win.winfo_reqwidth() - 8))
+        y = event.y_root + 22
+        if y + win.winfo_reqheight() > panel.winfo_screenheight() - 8:
+            y = max(0, event.y_root - win.winfo_reqheight() - 10)
+        win.geometry(f"+{x}+{y}")
+        tip["win"] = win
+
+    def draw_tablet_rows():
+        tablets_head.configure(
+            text="TABLETS — melhores primeiro, com a pedra indicada "
+                 f"· {capture_tablets.count}/{SLOTS}")
+        for idx, row in enumerate(tablet_rows):
+            ball = row["ball"]
+            ball.delete("all")
+            if idx < len(state["ranked_tablets"]):
+                item = state["ranked_tablets"][idx]
+                row["capture_index"] = item["capture_index"]
+                info = stone_attributes(item["raw"])
+                selected = state["selected_tablet"] == item["capture_index"]
+                bg = ROW_SEL if selected else PANEL
+                row["frame"].configure(bg=bg, highlightbackground=item["color"],
+                                       highlightthickness=2 if selected else 1)
+                for wd in (ball, row["pos"], row["name"], row["sub"], row["texts"]):
+                    wd.configure(bg=bg)
+                tcolor = TABLET_COLORS.get(item.get("tablet_key"), GOLD)
+                ball.create_rectangle(3, 2, 21, 22, fill=PANEL,
+                                      outline=item["color"], width=2)
+                ball.create_polygon(12, 5, 17, 12, 12, 19, 7, 12,
+                                    fill=tcolor, outline="")
+                ball.create_text(12, 12, text=str(item.get("uses", "")),
+                                 fill=SCORE_FG, font=(FONT, 8, "bold"))
+                row["pos"].configure(text=f"{item['position']}ª", fg=item["color"])
+                row["name"].configure(text=info["name"], fg=CREAM,
+                                      font=(FONT, 11, "bold" if idx == 0 else "normal"))
+                row["sub"].configure(text=tablet_assignment_text(item), fg=MUTED)
+                row["score"].configure(text=f"{item['score']}/100", bg=item["color"],
+                                       fg=SCORE_FG)
+            else:
+                row["capture_index"] = None
+                row["frame"].configure(bg=PANEL, highlightbackground=BORDER,
+                                       highlightthickness=1)
+                for wd in (ball, row["pos"], row["name"], row["sub"], row["texts"],
+                           row["score"]):
+                    wd.configure(bg=PANEL)
+                ball.create_rectangle(4, 3, 20, 21, fill=PANEL, outline=BORDER,
+                                      width=1, dash=(3, 3))
+                ball.create_text(12, 12, text=str(idx + 1), fill=MUTED,
+                                 font=(FONT, 10, "bold"))
+                row["pos"].configure(text=f"{idx + 1}ª", fg=MUTED)
+                row["name"].configure(text="— aguardando Ctrl+C —", fg=MUTED,
+                                      font=(FONT, 10))
+                row["sub"].configure(text="", fg=MUTED)
+                row["score"].configure(text="", fg=MUTED)
+
+    for row in tablet_rows:
+        for wd in (row["frame"], row["ball"], row["pos"], row["name"], row["sub"],
+                   row["score"]):
+            wd.bind("<Button-1>", lambda e, r=row: r["capture_index"] is not None
+                    and show_tablet_attrs(r["capture_index"]))
+            wd.bind("<Enter>", lambda e, r=row: r["capture_index"] is not None
+                    and show_tablet_tip(r["capture_index"], e))
+            wd.bind("<Leave>", lambda e: hide_tip())
+
+    def refresh(status_text=None):
+        state["ranked"] = rank_stones(capture.raws, state["objective"],
+                                      state["profile"], state["archetype"])
+        state["ranked_tablets"] = rank_tablets(capture_tablets.raws, state["objective"],
+                                               state["profile"], state["ranked"])
+        if state["tab"] == "Tablets":
+            counter.configure(text=f"{capture_tablets.count}/{SLOTS} tablets",
+                              fg=GREEN if capture_tablets.complete else GOLD)
+        else:
+            counter.configure(text=f"{capture.count}/{SLOTS} pedras",
+                              fg=GREEN if capture.complete else GOLD)
+        if status_text:
+            status.configure(text=status_text)
+        draw_icon()
+        draw_rows()
+        draw_tablet_rows()
+
+    def reset_clipboard_gate():
+        # Foto atual como referencia: o que ja esta copiado nao entra
+        # sozinho, mas recopiar a MESMA pedra/tablet com Ctrl+C muda a
+        # sequencia da area de transferencia e registra de novo (v1.12).
+        try:
+            raw = root.clipboard_get()
+        except Exception:
+            raw = ""
+        clipboard_gate.reset(raw, clipboard_sequence())
+
+    def clear_all():
+        if state["tab"] == "Tablets":
+            capture_tablets.clear()
+            state["selected_tablet"] = None
+            reset_clipboard_gate()
+            refresh("Tablets limpas. Copie a 1ª tablet com Ctrl+C.")
+            return
+        capture.clear()
+        state["selected"] = None
+        reset_clipboard_gate()
+        attr_text.configure(state="normal")
+        attr_text.delete("1.0", "end")
+        attr_text.insert("end", "Copie as pedras que você tem na sua bag.\n\n", "head")
+        attr_text.insert("end", "Cada Ctrl+C numa pedra-guia entra nas bolinhas já ordenada "
+                                "para o objetivo escolhido: melhor primeiro (verde), "
+                                "pior por último (vermelho). Depois copie as tablets na "
+                                "aba Tablets: eu indico quais combinam com cada pedra.",
+                         "muted")
+        attr_text.configure(state="disabled")
+        refresh("Limpo. Copie a 1ª pedra com Ctrl+C.")
+
+    clear_btn.configure(command=clear_all)
+
+
+    # ---------- aba Opcoes ----------
+    def _option_row(label, var, values, key):
+        row = tk.Frame(options_frame, bg=BG)
+        row.pack(fill="x", pady=4)
+        tk.Label(row, text=label, bg=BG, fg=GOLD, width=22, anchor="w",
+                 font=(FONT, 11, "bold")).pack(side="left")
+        menu = tk.OptionMenu(row, var, *values)
+        menu.configure(bg=BTN, fg=ACCENT_LIGHT, activebackground=BTN_ACTIVE,
+                       activeforeground="#ffffff", relief="flat", cursor="hand2",
+                       font=(FONT, 11, "bold"), highlightthickness=0, padx=8, pady=4)
+        menu["menu"].configure(bg=TAB_BG, fg=CREAM, activebackground=TAB_ACTIVE,
+                               activeforeground="#ffffff", font=(FONT, 11))
+        menu.pack(side="left", fill="x", expand=True)
+        def _changed(*_a, k=key, v=var):
+            state[k] = v.get()
+            settings[k] = v.get()
+            save_settings(settings)
+            refresh("Ajuste salvo. Pedras e tablets reordenadas para o objetivo.")
+        var.trace_add("write", _changed)
+        return menu
+
+    profile_var = tk.StringVar(value=state["profile"])
+    _option_row("Perfil de risco:", profile_var, PROFILES, "profile")
+    archetype_var = tk.StringVar(value=state["archetype"])
+    _option_row("Tipo de personagem:", archetype_var, ARCHETYPES, "archetype")
+    pause_var = tk.BooleanVar(value=False)
+    def _toggle_pause():
+        capture.paused = capture_tablets.paused = bool(pause_var.get())
+        refresh("Captura automática pausada. Ctrl+C não registra nada."
+                if pause_var.get() else
+                "Captura automática ligada: Ctrl+C registra pedra/tablet.")
+    tk.Checkbutton(options_frame, text="Pausar captura automática (Ctrl+C)",
+                   variable=pause_var, command=_toggle_pause, bg=BG, fg=CREAM,
+                   selectcolor=PANEL, activebackground=BG,
+                   activeforeground=ACCENT_LIGHT, font=(FONT, 11),
+                   anchor="w").pack(fill="x", pady=6)
+    tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
+             wraplength=430, font=(FONT, 10),
+             text="Layout C verde: pedras nas 10 bolinhas (melhor primeiro), "
+                  "tablets embaixo com a pedra indicada. Passe o mouse para "
+                  "ver os parâmetros; clique para motivos e cuidados. "
+                  "Trocar o objetivo reordena tudo na hora, sem recopiar. "
+                  "Para fechar o aplicativo: botão ✕ no canto da telinha "
+                  "ou clique direito no ícone → Sair."
+             ).pack(fill="x", pady=4)
+    tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
+             wraplength=430, font=(FONT, 10),
+             text=f"Versão atual: v{APP_VERSION} · Atualizações: "
+                  f"github.com/{GITHUB_REPO} (botão ↻/⬆ no canto da telinha; "
+                  "quando sair versão nova, ele avisa e um clique baixa e aplica)."
+             ).pack(fill="x", pady=(8, 2))
+    tk.Button(options_frame, text="↻  Verificar atualizações", command=lambda: check_updates(manual=True),
+              bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
+              activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+              font=(FONT, 11, "bold"), padx=12, pady=6).pack(fill="x", pady=(2, 4))
+    tk.Button(options_frame, text="✕  Sair do aplicativo", command=quit_app,
+              bg="#8c2f26", fg="#ffffff", relief="flat", cursor="hand2",
+              activebackground="#b03a2e", activeforeground="#ffffff",
+              font=(FONT, 12, "bold"), padx=12, pady=7).pack(fill="x", pady=(8, 4))
+
+
+    # ---------- atualizações (GitHub Releases) ----------
+    def _draw_update_btn():
+        info = state.get("update")
+        if state.get("update_busy"):
+            update_btn.configure(text="…", bg=BTN, fg=MUTED)
+        elif info:
+            update_btn.configure(text=f"⬆ v{info['version']}", bg="#b7791f",
+                                 fg="#ffffff")
+        else:
+            update_btn.configure(text="↻", bg=BTN, fg=GOLD)
+        draw_icon()
+
+    def _update_found(info, manual=False):
+        state["update_busy"] = False
+        state["update"] = info
+        _draw_update_btn()
+        if info:
+            refresh(f"⬆ Versão nova v{info['version']} disponível! "
+                    "Clique no botão ⬆ no canto para baixar e atualizar.")
+            if not state["panel_open"]:
+                toggle_panel(True)
+        elif manual:
+            refresh(f"Você já está na versão mais nova (v{APP_VERSION}).")
+
+    def check_updates(manual=False):
+        if state.get("update_busy"):
+            return
+        state["update_busy"] = True
+        _draw_update_btn()
+        if manual:
+            refresh("Verificando atualizações no GitHub…")
+        import threading
+        def _work():
+            info = check_for_update()
+            root.after(0, lambda: _update_found(info, manual))
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _restart_app():
+        import subprocess
+        exe = os.path.join(APP_DIR, "MestreFarm.exe")
+        try:
+            if os.path.isfile(exe):
+                subprocess.Popen([exe], cwd=APP_DIR)
+            else:
+                subprocess.Popen([sys.executable, os.path.abspath(__file__)],
+                                 cwd=APP_DIR)
+        except Exception:
+            refresh("Atualizado! Feche e abra o MestreFarm.exe para usar a versão nova.")
+            return
+        root.destroy()
+
+    def apply_update():
+        info = state.get("update")
+        if not info or state.get("update_busy"):
+            check_updates(manual=True)
+            return
+        state["update_busy"] = True
+        _draw_update_btn()
+        refresh(f"Baixando a v{info['version']}…")
+        import threading, tempfile
+        def _work():
+            try:
+                dest = os.path.join(tempfile.gettempdir(), info["asset_name"])
+                download_file(info["download_url"], dest)
+                apply_update_zip(dest)
+            except Exception as exc:
+                root.after(0, lambda e=exc: _update_failed(e))
+                return
+            root.after(0, _update_applied)
+        threading.Thread(target=_work, daemon=True).start()
+
+    def _update_failed(exc):
+        state["update_busy"] = False
+        _draw_update_btn()
+        refresh(f"Não consegui atualizar ({exc}). Tente de novo no botão ⬆.")
+
+    def _update_applied():
+        state["update_busy"] = False
+        state["update"] = None
+        _draw_update_btn()
+        refresh("✔ Atualizado! Reiniciando o Mestre Farm…")
+        root.after(800, _restart_app)
+
+    update_btn.configure(command=apply_update)
+
+    def show_tab(name):
+        state["tab"] = name
+        for n, b in tab_btns.items():
+            b.configure(bg=TAB_ACTIVE if n == name else TAB_BG,
+                        fg="#14100a" if n == name else CREAM)
+        for frame in (stones_frame, tablets_frame, options_frame):
+            frame.pack_forget()
+        stones_head.pack_forget()
+        tablets_head.pack_forget()
+        if name == "Tablets":
+            # todas as 10 tablets, ordenadas, com a pedra indicada
+            tablets_head.pack(fill="x", pady=(6, 2), before=attr_box)
+            tablets_frame.pack(fill="x", before=attr_box)
+            for row in tablet_rows:
+                row["frame"].pack(fill="x", pady=1)
+            msg.configure(text="Copie as tablets que você tem na sua bag")
+            clear_btn.configure(text="Limpar tablets / recomeçar")
+            refresh("Cada Ctrl+C numa tablet entra ordenada e eu indico "
+                    "em qual pedra ela combina melhor.")
+        elif name == "Opções":
+            options_frame.pack(fill="x", before=attr_box)
+            msg.configure(text="Opções do Mestre Farm")
+            clear_btn.configure(text="Limpar pedras / recomeçar")
+            refresh("Perfil e tipo de personagem ajustam o peso do perigo "
+                    "no ranking.")
+        else:
+            # Layout C: bolinhas das pedras + top 5 tablets embaixo
+            stones_head.pack(fill="x", pady=(5, 2), before=attr_box)
+            stones_frame.pack(fill="x", before=attr_box)
+            tablets_head.pack(fill="x", pady=(6, 2), before=attr_box)
+            tablets_frame.pack(fill="x", before=attr_box)
+            for idx, row in enumerate(tablet_rows):
+                if idx < 5:
+                    row["frame"].pack(fill="x", pady=1)
+                else:
+                    row["frame"].pack_forget()
+            msg.configure(text="Copie as pedras que você tem na sua bag")
+            clear_btn.configure(text="Limpar / recomeçar")
+            refresh("Ctrl+C numa pedra: entra na bolinha ordenada, melhor primeiro.")
+
+    for name, b in tab_btns.items():
+        b.configure(command=lambda n=name: show_tab(n))
+    show_tab("Pedras")
+
+    def on_objective_change(*_args):
+        state["objective"] = objective_var.get()
+        draw_chips()
+        settings["objective"] = state["objective"]
+        save_settings(settings)
+        hide_tip()
+        refresh(f"Objetivo: {state['objective']}. Pedras e tablets reordenadas — melhor em cima.")
+        if state["tab"] == "Tablets" and state["selected_tablet"] is not None \
+                and state["selected_tablet"] < capture_tablets.count:
+            show_tablet_attrs(state["selected_tablet"])
+        elif state["selected"] is not None and state["selected"] < capture.count:
+            show_attrs(state["selected"])
+
+    objective_var.trace_add("write", on_objective_change)
+
+    def toggle_panel(open_it=None):
+        state["panel_open"] = (not state["panel_open"]) if open_it is None else open_it
+        if state["panel_open"]:
+            panel.geometry(f"+{root.winfo_x() + 72}+{root.winfo_y()}")
+            panel.deiconify()
+            panel.lift()
+            panel.attributes("-topmost", True)
+        else:
+            hide_tip()
+            panel.withdraw()
+
+    # arrastar icone (clique sem arrastar abre/fecha) e arrastar painel pela barra
+    def icon_press(e):
+        drag["x"], drag["y"], drag["moved"] = e.x_root, e.y_root, False
+
+    def icon_motion(e):
+        if abs(e.x_root - drag["x"]) + abs(e.y_root - drag["y"]) > 5:
+            drag["moved"] = True
+        if drag["moved"]:
+            root.geometry(f"+{root.winfo_x() + e.x_root - drag['x']}"
+                          f"+{root.winfo_y() + e.y_root - drag['y']}")
+            drag["x"], drag["y"] = e.x_root, e.y_root
+            if state["panel_open"]:
+                panel.geometry(f"+{root.winfo_x() + 72}+{root.winfo_y()}")
+
+    def icon_release(e):
+        if not drag["moved"]:
+            toggle_panel()
+
+    icon.bind("<ButtonPress-1>", icon_press)
+    icon.bind("<B1-Motion>", icon_motion)
+    icon.bind("<ButtonRelease-1>", icon_release)
+
+    # Clique direito no ícone: menu com Sair (fecha o app inteiro).
+    icon_menu = tk.Menu(root, tearoff=0, bg=TAB_BG, fg=CREAM,
+                        activebackground=TAB_ACTIVE, activeforeground="#ffffff",
+                        font=(FONT, 11, "bold"))
+    icon_menu.add_command(label="Abrir / fechar telinha", command=toggle_panel)
+    icon_menu.add_separator()
+    icon_menu.add_command(label="✕ Sair", command=quit_app)
+
+    def icon_right_click(e):
+        try:
+            icon_menu.tk_popup(e.x_root, e.y_root)
+        finally:
+            icon_menu.grab_release()
+
+    icon.bind("<Button-3>", icon_right_click)
+
+    pdrag = {"x": 0, "y": 0}
+    def panel_press(e):
+        pdrag["x"], pdrag["y"] = e.x, e.y
+    def panel_motion(e):
+        panel.geometry(f"+{panel.winfo_x() + e.x - pdrag['x']}"
+                       f"+{panel.winfo_y() + e.y - pdrag['y']}")
+    for wd in (bar, title):
+        wd.bind("<ButtonPress-1>", panel_press)
+        wd.bind("<B1-Motion>", panel_motion)
+
+    # ---------- registro automatico por Ctrl+C (sem F9) ----------
+    def register(raw):
+        result = capture.add(raw)
+        if result == "ignored":
+            return
+        if result == "duplicate":
+            idx = capture.raws.index(raw.strip())
+            refresh()
+            show_attrs(idx)
+            item = ranked_item(idx)
+            refresh(f"Essa pedra já está na lista: {item['position']}ª, nota "
+                    f"{item['score']}/100 ({capture.count}/{SLOTS}). Copie a próxima.")
+            return
+        if result == "full":
+            refresh(f"As {SLOTS} bolinhas já estão cheias. Limpe para recomeçar.")
+            return
+        idx = capture.count - 1
+        refresh()
+        show_attrs(idx)
+        item = ranked_item(idx)
+        if result == "complete":
+            refresh(f"✅ {SLOTS}/{SLOTS} pedras. Melhor: a 1ª bolinha "
+                    f"(nota {state['ranked'][0]['score']}/100) para {state['objective']}.")
+        else:
+            refresh(f"✔ Pedra registrada: {item['position']}ª de {capture.count}, "
+                    f"nota {item['score']}/100 para {state['objective']}. "
+                    "Copie a próxima com Ctrl+C.")
+
+    def register_tablet(raw):
+        result = capture_tablets.add(raw)
+        if result == "ignored":
+            return
+        if result == "duplicate":
+            idx = capture_tablets.raws.index(raw.strip())
+            refresh(); show_tablet_attrs(idx)
+            item = ranked_tablet(idx)
+            refresh(f"Essa tablet já está na lista: {item['position']}ª, nota "
+                    f"{item['score']}/100. Copie a próxima.")
+            return
+        if result == "full":
+            refresh(f"As {SLOTS} tablets já estão cheias. Limpe para recomeçar.")
+            return
+        idx = capture_tablets.count - 1
+        refresh(); show_tablet_attrs(idx)
+        item = ranked_tablet(idx)
+        refresh(f"✔ Tablet registrada: {item['position']}ª de {capture_tablets.count}, "
+                f"nota {item['score']}/100 — {tablet_assignment_text(item)}. "
+                "Copie a próxima com Ctrl+C.")
+
+
+    def poll_clipboard():
+        try:
+            raw = root.clipboard_get()
+        except Exception:
+            raw = ""
+        # Sequencia do Windows detecta Ctrl+C novo mesmo com o mesmo texto
+        # (recopiar a mesma pedra apos Limpar); sem ela, compara o texto.
+        if clipboard_gate.is_new_copy(raw, clipboard_sequence()):
+            if raw and is_waystone_text(raw):
+                register(raw)
+            elif raw and is_tablet_text(raw):
+                if state["tab"] != "Tablets":
+                    show_tab("Tablets")
+                register_tablet(raw)
+        root.after(300, poll_clipboard)
+
+    clear_all()
+    refresh()
+
+    if os.environ.get("MESTRE_DEMO"):
+        demo_specs = [
+            ("Rota Dourada", 15, 0, 45, 20, 50, 35, 110,
+             ["Monsters have more Life", "Monsters are Armoured",
+              "Monsters have more Accuracy", "Monsters resist Stun",
+              "Players have less Cooldown Recovery",
+              "Monsters have increased Stun Buildup"]),
+            ("Rota do Ritual", 15, 1, 18, 22, 30, 20, 70,
+             ["Monsters have more Life"]),
+            ("Rota Fraca", 14, 3, 8, 4, 6, 5, 30,
+             ["Monsters have more Life"]),
+            ("Rota Perigosa", 15, 0, 20, 6, 10, 30, 90,
+             ["-10% to all maximum Resistances",
+              "Monsters Penetrate 12% Elemental Resistances",
+              "Players are Cursed with Elemental Weakness",
+              "Monsters have 400% increased Critical Hit Chance"]),
+            ("Rota de Pedras", 15, 1, 10, 8, 12, 18, 140,
+             ["Monsters have more Life", "Monsters are Armoured"]),
+        ]
+        for name, tier, revives, rarity, pack, mrarity, eff, drop, mods in demo_specs:
+            raw = ("Item Class: Waystones\nRarity: Rare\n"
+                   f"{name}\nWaystone (Tier {tier})\n--------\n"
+                   f"Revives Available: {revives}\nItem Rarity: +{rarity}%\n"
+                   f"Pack Size: +{pack}%\nMonster Rarity: +{mrarity}%\n"
+                   f"Monster Effectiveness: +{eff}%\nWaystone Drop Chance: +{drop}%\n"
+                   "--------\nItem Level: 80\n--------\n" + "\n".join(mods) + "\n")
+            register(raw)
+        demo_tablets = [
+            ("Irradiated Tablet", ["Monsters have 14% increased Effectiveness",
+                                   "Map has 32% increased number of Rare Monsters",
+                                   "18% increased Monster Rarity",
+                                   "Map has 1 additional Random Modifier"]),
+            ("Ritual Tablet", ["18% increased Tribute from Monsters Sacrificed at Ritual Altars",
+                               "35% increased chance for Omens",
+                               "Map has 30% increased number of Rare Monsters"]),
+            ("Breach Tablet", ["Map has 25% increased number of Rare Monsters",
+                               "12% increased Monster Rarity"]),
+            ("Delirium Tablet", ["8% increased Monster Effectiveness"]),
+            ("Abyss Tablet", ["Map has 20% increased number of Rare Monsters",
+                              "15% increased Rarity of Items found in this Area"]),
+        ]
+        for name, mods in demo_tablets:
+            raw = ("Item Class: Tablets\nRarity: Rare\n"
+                   f"{name}\n--------\n10 uses remaining\n--------\n"
+                   "Item Level: 79\n--------\n" + "\n".join(mods) + "\n")
+            register_tablet(raw)
+        show_tab(os.environ.get("MESTRE_DEMO_TAB", "Pedras"))
+        if state["tab"] == "Pedras" and state["ranked"]:
+            show_attrs(state["ranked"][0]["capture_index"])
+        toggle_panel(True)
+        root.geometry("+40+40")
+
+    poll_clipboard()
+    if not os.environ.get("MESTRE_DEMO"):
+        root.after(2500, check_updates)
+        def _periodic_update_check():
+            check_updates()
+            root.after(6 * 60 * 60 * 1000, _periodic_update_check)
+        root.after(6 * 60 * 60 * 1000, _periodic_update_check)
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    main()

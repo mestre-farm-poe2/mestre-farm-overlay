@@ -1,0 +1,27 @@
+# Runtime embutido e artefatos de build (não vão para o repositório)
+build/
+dist/
+*.zip
+*.msi
+*.exe
+
+# Dados locais do usuário
+settings.json
+farm_log.json
+*.bak
+*.novo
+
+# Python
+__pycache__/
+*.pyc
+
+# Vídeo/demo e mídia de trabalho
+video/
+stone_ref.png
+
+# Sistema/editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.obj
