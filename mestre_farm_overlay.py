@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.31 - Path of Exile 2
+Mestre Farm Overlay v1.34 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -130,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.33.0"
+APP_VERSION = "1.34.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -246,17 +246,21 @@ TABLET_NAMES = {"ritual": ("Ritual", "Ritual"), "irradiada": ("Irradiada", "Irra
  "templo": ("Templo", "Temple"), "supervisor": ("Supervisor", "Overseer")}
 # (tipo, detalhe PT, detalhe EN) x3
 COMMON_TABLET_COMBOS = {
- ("Ritual", "Itens raros"): [("ritual","rerrolagens","rerolls"),("ritual","tributo/presságios","tribute/omens"),("irradiada","monstros raros","rare monsters")],
- ("Ritual", "Únicos raros"): [("ritual","rerrolagens","rerolls"),("ritual","presságios","omens"),("ritual","tributo","tribute")],
- ("Ritual", "Presságios/Tributo"): [("ritual","presságios","omens"),("ritual","tributo","tribute"),("ritual","rerrolagens","rerolls")],
- ("Fenda", "Dádivas/Sangue da Colmeia"): [("fenda","dádivas","wombgifts"),("fenda","sangue da colmeia","hiveblood"),("irradiada","monstros raros","rare monsters")],
- ("Abismo", "Presságios"): [("abismo","presságios","omens"),("abismo","profundezas","depths"),("irradiada","monstros raros","rare monsters")],
- ("Abismo", "Ossos/Profundezas"): [("abismo","profundezas","depths"),("abismo","ossos","bones"),("irradiada","monstros raros","rare monsters")],
- ("Delírio", "Fragmentos/Simulacro"): [("delirio","fragmentos","fragments"),("delirio","névoa lenta","slow fog"),("irradiada","monstros raros","rare monsters")],
- ("Expedição", "Verísio/Remanescente"): [("expedicao","remanescente","remnant"),("expedicao","verísio","verisium"),("irradiada","monstros raros","rare monsters")],
- ("Expedição", "Diários/Runas"): [("expedicao","diários","logbooks"),("expedicao","runas","runes"),("irradiada","monstros raros","rare monsters")],
- ("Templo", "Cristais/Infusores"): [("templo","cristais","crystals"),("templo","infusores","infusers"),("irradiada","monstros raros","rare monsters")],
- ("Supervisor/Chefes", "Saque do chefe"): [("supervisor","saque do chefe","boss loot"),("supervisor","efetividade","effectiveness"),("irradiada","monstros raros","rare monsters")],
+ ("Geral", "Moedas"): [("irradiada","mod. adicional","extra mod"),("irradiada","monstros raros","rare monsters"),("irradiada","efetividade/raridade","effectiveness/rarity")],
+ ("Geral", "Itens raros"): [("irradiada","mod. adicional","extra mod"),("irradiada","monstros raros","rare monsters"),("irradiada","raridade","rarity")],
+ ("Ritual", "Itens raros"): [("ritual","Freedom of Faith","Freedom of Faith"),("ritual","presságios","omens"),("ritual","tributo/rerrolagem barata","tribute/cheap reroll")],
+ ("Ritual", "Únicos raros"): [("ritual","Freedom of Faith","Freedom of Faith"),("ritual","rerrolagens","rerolls"),("ritual","rerrolagens/custo menor","rerolls/lower cost")],
+ ("Ritual", "Presságios/Tributo"): [("ritual","Freedom of Faith","Freedom of Faith"),("ritual","presságios","omens"),("ritual","tributo/rerrolagem barata","tribute/cheap reroll")],
+ ("Fenda", "Dádivas/Sangue da Colmeia"): [("fenda","dádivas","wombgifts"),("fenda","dádivas","wombgifts"),("fenda","dádivas","wombgifts")],
+ ("Abismo", "Presságios"): [("abismo","profundezas","depths"),("abismo","profundezas","depths"),("abismo","profundezas","depths")],
+ ("Abismo", "Ossos/Profundezas"): [("abismo","profundezas","depths"),("abismo","profundezas","depths"),("abismo","raros adicionais","extra rares")],
+ ("Delírio", "Fragmentos/Simulacro"): [("delirio","fragmentos","fragments"),("delirio","espelhos","mirrors"),("delirio","tamanho de grupo","pack size")],
+ ("Expedição", "Moedas"): [("expedicao","remanescente","remnant"),("expedicao","verísio/diários","verisium/logbooks"),("irradiada","mod. adicional","extra mod")],
+ ("Expedição", "Verísio/Remanescente"): [("expedicao","remanescente","remnant"),("expedicao","verísio/diários","verisium/logbooks"),("irradiada","mod. adicional","extra mod")],
+ ("Expedição", "Diários/Runas"): [("expedicao","remanescente","remnant"),("expedicao","verísio/diários","verisium/logbooks"),("irradiada","mod. adicional","extra mod")],
+ ("Templo", "Moedas"): [("templo","cristal adicional","extra crystal"),("templo","cristal adicional","extra crystal"),("templo","cristal adicional","extra crystal")],
+ ("Templo", "Cristais/Infusores"): [("templo","cristal adicional","extra crystal"),("templo","cristal adicional","extra crystal"),("templo","cristal adicional","extra crystal")],
+ ("Supervisor/Chefes", "Saque do chefe"): [("irradiada","efetividade","effectiveness"),("irradiada","monstros raros","rare monsters"),("supervisor","qtd. do chefe","boss quantity")],
 }
 _MECHANIC_TABLET = {"Ritual":"ritual","Fenda":"fenda","Abismo":"abismo","Delírio":"delirio",
  "Expedição":"expedicao","Templo":"templo","Supervisor/Chefes":"supervisor"}
@@ -267,15 +271,30 @@ def common_tablet_combo(mechanic, goal):
         return list(combo)
     main = _MECHANIC_TABLET.get(mechanic)
     if goal == "Tábuas p/ vender":
-        return [("irradiada","qtd. de pedras","waystone qty")]*3
+        return [("irradiada","qtd. pedras + efetividade","waystone qty + effectiveness")]*3
     if goal == "Sustentar pedras":
         return [("irradiada","qtd. de pedras","waystone qty"),("irradiada","efetividade","effectiveness"),("irradiada","monstros raros","rare monsters")]
     if goal == "XP":
-        return [(main or "fenda","densidade","density"),("delirio","densidade","density"),("irradiada","experiência","experience")]
+        return [(main or "irradiada","experiência","experience"),("irradiada","experiência","experience"),("delirio","experiência","experience")]
     if main:
         return [(main,"monstros raros","rare monsters"),(main,"raridade","rarity"),("irradiada","monstros raros","rare monsters")]
     return [("irradiada","monstros raros","rare monsters"),("fenda","densidade","density"),("abismo","monstros raros","rare monsters")]
 
+COMMON_STONE_OVERRIDES = {
+ ("Geral","Moedas"): "Pedra 15, 6 mods: tamanho de grupo, raridade dos monstros, efetividade e raridade de itens",
+ ("Ritual","Itens raros"): "Pedra 15: tamanho de grupo e monstros raros para encher o altar",
+ ("Ritual","Únicos raros"): "Pedra 15: tamanho de grupo e monstros raros; sem presságios ocupando favores",
+ ("Fenda","Dádivas/Sangue da Colmeia"): "Pedra 15 em mapa aberto: tamanho de grupo e raridade dos monstros",
+ ("Abismo","Presságios"): "Pedra 15: efetividade, raridade dos monstros e quantidade",
+ ("Abismo","Ossos/Profundezas"): "Pedra 15: efetividade, raridade dos monstros e quantidade",
+ ("Delírio","Fragmentos/Simulacro"): "Pedra 15: tamanho de grupo alto e clear rápido sem parar",
+ ("Expedição","Moedas"): "Pedra 15: tamanho de grupo e monstros raros; Grand Expedition pede Irradiada forte",
+ ("Expedição","Verísio/Remanescente"): "Pedra 15: tamanho de grupo e monstros raros; Grand Expedition pede Irradiada forte",
+ ("Expedição","Diários/Runas"): "Pedra 15: tamanho de grupo e monstros raros; Grand Expedition pede Irradiada forte",
+ ("Templo","Moedas"): "Pedra rápida e sobrevivível; não precisa ser a mais forte em raridade",
+ ("Templo","Cristais/Infusores"): "Pedra rápida e sobrevivível; não precisa ser a mais forte em raridade",
+ ("Supervisor/Chefes","Saque do chefe"): "Pedra 15: efetividade alta que você termina e mata o chefe sem morrer",
+}
 def common_stone_text(mechanic, goal, language="pt"):
     """Pedra mais comum da mecanica/objetivo, com caracteristicas.
 
@@ -284,7 +303,7 @@ def common_stone_text(mechanic, goal, language="pt"):
     a pedra mais comum daquele farm.
     """
     obj_idx = dict(mechanic_goals(mechanic)).get(goal, 0)
-    stone = BEST_FARM_COMBOS[OBJECTIVES[obj_idx]]["stone"]
+    stone = COMMON_STONE_OVERRIDES.get((mechanic, goal)) or BEST_FARM_COMBOS[OBJECTIVES[obj_idx]]["stone"]
     label = "Most common stone" if language == "en" else "Pedra mais comum"
     return f"◆ {label}: {stone}"
 
@@ -1555,9 +1574,9 @@ BEST_FARM_COMBOS = {
         why="3 Irradiadas em mapa de Montanha/Oceano e a meta para dropar tablet para vender."),
     OBJECTIVES[2]: dict(
         stone="Pedra do tier mais alto que voce termina sem morrer, tamanho de grupo alto",
-        tablets=["Tablet com experiencia (12-18%) + tamanho de grupo",
-                 "Fenda: densidade/tamanho de grupo",
-                 "Delirio: densidade (nevoa lenta)"],
+        tablets=["Tablet com prefixo de experiencia + tamanho de grupo",
+                 "Tablet com prefixo de experiencia + densidade",
+                 "Tablet com prefixo de experiencia + densidade"],
         why="XP vem de densidade e de nao morrer; raridade importa menos aqui."),
     OBJECTIVES[3]: dict(
         stone="Pedra 15 com chance de pedra-guia 90%+ (numero principal)",
@@ -1574,50 +1593,50 @@ BEST_FARM_COMBOS = {
     OBJECTIVES[5]: dict(
         stone="Pedra 15: tamanho de grupo e monstros raros para encher o circulo do altar",
         tablets=["Ritual: Freedom of Faith (unica; guardar para mapa buffado)",
-                 "Ritual: rerrolagens adicionais + chance de omens",
-                 "Ritual: tributo + favores adiados + custo de tributo reduzido"],
-        why="Unico raro mirado sai do Ritual (Tainted/altares): rerrolar mais, omens e tributo para adiar Headhunter/Mageblood."),
+                 "Ritual: rerrolagens adicionais",
+                 "Ritual: rerrolagens adicionais + custo de tributo reduzido (sem presságios)"],
+        why="Unico raro mirado sai do Ritual: Freedom of Faith + rerrolagens e custo menor; sem pressagios ocupando favores."),
     OBJECTIVES[6]: dict(
         stone="Pedra 15: tamanho de grupo e monstros raros",
-        tablets=["Ritual: tributo dos monstros sacrificados",
-                 "Ritual: rerrolagens adicionais + omens",
-                 "Ritual: favores adiados + custo de tributo reduzido"],
+        tablets=["Ritual: Freedom of Faith (unica)",
+                 "Ritual: chance de pressagios",
+                 "Ritual: tributo ou rerrolagem mais barata"],
         why="Mais tributo e mais rerrolagens = mais chance de favor caro/omen; termine os altares antes de gastar."),
     OBJECTIVES[7]: dict(
         stone="Pedra 15 em mapa aberto: tamanho de grupo e raridade altos",
-        tablets=["Fenda: quantidade de Wombgifts + Hiveblood",
-                 "Fenda: monstros raros ao estabilizar + tamanho de grupo",
-                 "Irradiada: monstros raros/efetividade"],
+        tablets=["Fenda: quantidade de Dadivas (barato: 3 iguais)",
+                 "Fenda: quantidade de Dadivas",
+                 "Fenda: quantidade de Dadivas (forte: Wraeclast Besieged + raros ao estabilizar)"],
         why="Fenda cresce com densidade; Wombgifts/Hiveblood sao o lucro direto da mecanica."),
     OBJECTIVES[8]: dict(
-        stone="Pedra 15: raridade, tamanho de grupo e monstros raros",
-        tablets=["Abismo: chance de Profundezas Abissais + abismos adicionais",
-                 "Abismo: monstros raros dos abismos",
-                 "Irradiada: monstros raros/efetividade"],
+        stone="Pedra 15: efetividade, raridade dos monstros e quantidade",
+        tablets=["Abismo: chance de Profundezas Abissais",
+                 "Abismo: chance de Profundezas Abissais",
+                 "Abismo: chance de Profundezas (forte: misturar raros adicionais)"],
         why="Profundezas e monstros raros do Abismo concentram o loot; cuidado com dano de caos."),
     OBJECTIVES[9]: dict(
         stone="Pedra 15: tamanho de grupo alto e clear rapido",
-        tablets=["Delirio: pilhas de fragmentos maiores + nevoa lenta",
-                 "Delirio: fragmentos + tamanho de grupo",
-                 "Irradiada: monstros raros/efetividade"],
+        tablets=["Delirio: pilhas de fragmentos maiores",
+                 "Delirio: espelhos adicionais",
+                 "Delirio: tamanho de grupo (barato: Clear Skies + 2 Delirio)"],
         why="Fragmentos do Simulacro pagam o farm; nao pare no meio da nevoa."),
     OBJECTIVES[10]: dict(
         stone="Pedra 15: tamanho de grupo, monstros raros e raridade altos",
-        tablets=["Expedicao: Remnant de Verisium adicional",
-                 "Expedicao: monstros dropam mais Verisium",
-                 "Irradiada: monstros raros/efetividade"],
+        tablets=["Expedicao: Remanescente/Verisio/diarios",
+                 "Expedicao: Remanescente/Verisio/diarios",
+                 "Irradiada: modificador adicional, efetividade e monstros raros (Grand Expedition)"],
         why="Verisium e runas do Remnant pagam: Gasp + Fire + Ward = Scouring Flame; Verisium reforja armadura na Bigorna (Salvaguarda Runica). Nao detone sem conferir as runas."),
     OBJECTIVES[11]: dict(
-        stone="Pedra 15 forte: raridade, monstros raros e efetividade",
-        tablets=["Templo: efetividade + monstros raros",
-                 "Templo: raridade de itens",
-                 "Irradiada: monstros raros/efetividade"],
+        stone="Pedra rapida e sobrevivivel; nao precisa ser a mais forte em raridade",
+        tablets=["Templo: chance de cristal adicional",
+                 "Templo: chance de cristal adicional",
+                 "Templo: chance de cristal adicional"],
         why="Templo Vaal concentra recompensa; nao gaste tablet de Templo em pedra fraca."),
     OBJECTIVES[12]: dict(
         stone="Pedra 15: efetividade alta que voce termina sem morrer",
-        tablets=["Overseer: recompensa do chefe + efetividade",
-                 "Overseer: quantidade/raridade do chefe",
-                 "Irradiada: efetividade/monstros raros"],
+        tablets=["Irradiada: efetividade/monstros raros",
+                 "Irradiada: efetividade/monstros raros",
+                 "Supervisor: quantidade de itens/pedras do chefe (3o slot)"],
         why="O lucro vem do chefe: se ele demora ou mata voce, o farm nao paga."),
 }
 
