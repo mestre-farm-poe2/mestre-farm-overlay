@@ -1640,7 +1640,7 @@ def main():
     bar = tk.Frame(panel, bg=BAR)
     bar.pack(fill="x")
     title = tk.Label(bar, text="⚒ MESTRE FARM", bg=BAR, fg=GOLD,
-                     font=(FONT, 11, "bold"), padx=9, pady=5)
+                     font=(FONT, 10, "bold"), padx=8, pady=3)
     title.pack(side="left")
     def quit_app():
         """Fecha o aplicativo inteiro (ícone + telinha)."""
@@ -1650,23 +1650,25 @@ def main():
             pass
         root.destroy()
 
-    # X bem visível: fecha o app. O "—" só esconde a telinha (ícone fica).
+    # X fecha o app. O "—" só esconde a telinha (ícone fica).
     close_btn = tk.Button(bar, text="✕", command=quit_app,
                           bg="#8c2f26", fg="#ffffff", relief="flat", cursor="hand2",
                           activebackground="#b03a2e", activeforeground="#ffffff",
-                          font=(FONT, 13, "bold"), padx=12, pady=2)
-    close_btn.pack(side="right", padx=(2, 6), pady=5)
+                          font=(FONT, 10, "bold"), padx=7, pady=1)
+    close_btn.pack(side="right", padx=(2, 5), pady=3)
     hide_btn = tk.Button(bar, text="—", command=lambda: toggle_panel(False),
                          bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
-                         activebackground=BTN_ACTIVE, font=(FONT, 11, "bold"), padx=10, pady=3)
-    hide_btn.pack(side="right", padx=2, pady=5)
+                         activebackground=BTN_ACTIVE, font=(FONT, 9, "bold"),
+                         padx=7, pady=1)
+    hide_btn.pack(side="right", padx=2, pady=3)
     update_btn = tk.Button(bar, text="⬆ Atualizar", bg=BTN, fg=GOLD, relief="flat",
                            cursor="hand2", activebackground=BTN_ACTIVE,
-                           activeforeground="#ffffff", font=(FONT, 9, "bold"),
-                           padx=7, pady=4)
-    update_btn.pack(side="right", padx=2, pady=5)
+                           activeforeground="#ffffff", font=(FONT, 8, "bold"),
+                           padx=5, pady=2)
+    update_btn.pack(side="right", padx=2, pady=3)
+    # Versãozinha simples: só o número, pequeno e sem destaque colorido.
     layout_lbl = tk.Label(bar, text=f"v{APP_VERSION}", bg=BAR, fg=MUTED,
-                          font=(FONT, 10, "bold"), padx=6, pady=7)
+                          font=(FONT, 8), padx=4, pady=4)
     layout_lbl.pack(side="right")
 
     tabbar = tk.Frame(panel, bg=TAB_BG, highlightbackground=BORDER, highlightthickness=1)
