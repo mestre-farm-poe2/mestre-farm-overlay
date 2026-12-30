@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.37.0"
+assert APP_VERSION == "1.38.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -951,12 +951,12 @@ print("ROTULOS PT v1.31 OK")
 
 # --- v1.32 combinacao compacta: 3 tabuas reais por mecanica/objetivo ---
 from mestre_farm_overlay import common_tablet_combo, TABLET_IMAGES_B64, MECHANIC_CATEGORIES
-assert set(TABLET_IMAGES_B64) == {"ritual","irradiada","fenda","abismo","delirio","expedicao","templo","supervisor"}
+assert {"ritual","irradiada","fenda","abismo","delirio","expedicao","templo","supervisor","freedom_of_faith","wraeclast_besieged"} <= set(TABLET_IMAGES_B64)
 for _mech, _goals in MECHANIC_CATEGORIES:
     for _goal, _idx in _goals:
         _combo = common_tablet_combo(_mech, _goal)
         assert len(_combo) == 3 and all(c[0] in TABLET_IMAGES_B64 for c in _combo), (_mech,_goal,_combo)
-assert [c[0] for c in common_tablet_combo("Ritual","Itens raros")] == ["ritual","ritual","ritual"]
+assert [c[0] for c in common_tablet_combo("Ritual","Itens raros")] == ["freedom_of_faith","ritual","ritual"]
 print("COMBINACAO TABUAS COMPACTA v1.32 OK")
 
 # --- v1.33 pedra mais comum junto da combinacao, por mecanica ---
@@ -970,9 +970,9 @@ assert common_stone_text("Ritual", "Itens raros") != common_stone_text("Expediç
 print("PEDRA MAIS COMUM v1.33 OK")
 
 # --- v1.34 combinacoes validadas com referencias da comunidade ---
-assert common_tablet_combo("Ritual","Únicos raros")[0][1] == "Freedom of Faith"
+assert common_tablet_combo("Ritual","Únicos raros")[0][0] == "freedom_of_faith"
 assert all("presságios" not in c[1] for c in common_tablet_combo("Ritual","Únicos raros"))
-assert common_tablet_combo("Fenda","Dádivas/Sangue da Colmeia")[0][1] == "Wraeclast Besieged"
+assert common_tablet_combo("Fenda","Dádivas/Sangue da Colmeia")[0][0] == "wraeclast_besieged"
 assert [c[0] for c in common_tablet_combo("Expedição","Verísio/Remanescente")] == ["irradiada"]*3
 assert [c[1] for c in common_tablet_combo("Abismo","Presságios")] == ["profundezas"]*3
 assert [c[0] for c in common_tablet_combo("Delírio","Fragmentos/Simulacro")] == ["delirio"]*3
@@ -1010,3 +1010,7 @@ assert "sobrevivível" in common_stone_text("Expedição","Moedas","pt","Mapa no
 assert "3) TIPO DE MAPA" in _src and "4) COMBINAÇÃO MAIS COMUM" in _src
 assert "build_map_chips" in _src
 print("TIPO DE MAPA v1.37 OK")
+
+assert TABLET_IMAGES_B64["freedom_of_faith"] != TABLET_IMAGES_B64["ritual"]
+assert TABLET_IMAGES_B64["wraeclast_besieged"] != TABLET_IMAGES_B64["fenda"]
+print("IMAGENS UNICAS v1.38 OK")
