@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.36.0"
+assert APP_VERSION == "1.37.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -995,3 +995,18 @@ _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert "Botao Atualizar so aparece se tiver atualizacao" in _src
 assert "update_btn.pack_forget()" in _src
 print("BOTAO ATUALIZAR SO COM ATUALIZACAO OK")
+
+# --- v1.37: tipo de mapa, cada mecanica no seu lugar ---
+from mestre_farm_overlay import mechanic_map_types, MECHANICS as _MECHS
+for _m in _MECHS:
+    _types = mechanic_map_types(_m)
+    assert _types[0] == "Mapa normal" and len(_types) == 2, (_m, _types)
+assert mechanic_map_types("Expedição") == ["Mapa normal", "Grande Expedição"]
+assert mechanic_map_types("Abismo")[1] == "Cidade / Área purificada"
+assert [c[0] for c in common_tablet_combo("Expedição","Moedas","Mapa normal")] == ["expedicao","expedicao","irradiada"]
+assert [c[0] for c in common_tablet_combo("Expedição","Moedas","Grande Expedição")] == ["irradiada"]*3
+assert "8 mods" in common_stone_text("Expedição","Moedas","pt","Grande Expedição")
+assert "sobrevivível" in common_stone_text("Expedição","Moedas","pt","Mapa normal")
+assert "3) TIPO DE MAPA" in _src and "4) COMBINAÇÃO MAIS COMUM" in _src
+assert "build_map_chips" in _src
+print("TIPO DE MAPA v1.37 OK")

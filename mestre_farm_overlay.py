@@ -130,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.36.0"
+APP_VERSION = "1.37.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -264,9 +264,9 @@ COMMON_TABLET_COMBOS = {
 }
 _MECHANIC_TABLET = {"Ritual":"ritual","Fenda":"fenda","Abismo":"abismo","Delírio":"delirio",
  "Expedição":"expedicao","Templo":"templo","Supervisor/Chefes":"supervisor"}
-def common_tablet_combo(mechanic, goal):
+def common_tablet_combo(mechanic, goal, map_type=None):
     """3 tabuas da combinacao mais comum da mecanica/objetivo."""
-    combo = COMMON_TABLET_COMBOS.get((mechanic, goal))
+    combo = MAP_TYPE_COMBOS.get((mechanic, map_type)) or COMMON_TABLET_COMBOS.get((mechanic, goal))
     if combo:
         return list(combo)
     main = _MECHANIC_TABLET.get(mechanic)
@@ -279,6 +279,53 @@ def common_tablet_combo(mechanic, goal):
     if main:
         return [(main,"monstros raros","rare monsters"),(main,"raridade","rarity"),("irradiada","monstros raros","rare monsters")]
     return [("irradiada","monstros raros","rare monsters"),("fenda","densidade","density"),("abismo","monstros raros","rare monsters")]
+
+
+# Tipo de mapa por mecanica (aprovado por Rafael): cada mecanica no seu
+# lugar -- escolher Expedicao mostra so tipos de Expedicao, Abismo so
+# Abismo, etc. Mapa normal ou mapa especifico mais comum da comunidade
+# (consenso fontes atuais dez/2026: Exiles Base, ConquestCapped, D2
+# Hustlers, WGE). Abaixo aparecem so tabuas/pedra daquele tipo.
+MECHANIC_MAP_TYPES = {
+ "Geral": ["Mapa normal", "Cidade (4 tábuas)"],
+ "Ritual": ["Mapa normal", "Cidade / Cabeça do Rei"],
+ "Fenda": ["Mapa normal", "Colônia da Colmeia"],
+ "Abismo": ["Mapa normal", "Cidade / Área purificada"],
+ "Delírio": ["Mapa normal", "Grande Espelho / Simulacro"],
+ "Expedição": ["Mapa normal", "Grande Expedição"],
+ "Templo": ["Mapa normal", "Cidade Vaal"],
+ "Supervisor/Chefes": ["Mapa normal", "Cidadela / Pináculo"],
+}
+MAP_TYPES_EN = {"Mapa normal": "Normal map", "Cidade (4 tábuas)": "City (4 tablets)",
+ "Cidade / Cabeça do Rei": "City / King head", "Colônia da Colmeia": "Hive Colony",
+ "Cidade / Área purificada": "City / Purified area",
+ "Grande Espelho / Simulacro": "Grand Mirror / Simulacrum",
+ "Grande Expedição": "Grand Expedition", "Cidade Vaal": "Vaal City",
+ "Cidadela / Pináculo": "Citadel / Pinnacle"}
+def mechanic_map_types(mechanic):
+    return list(MECHANIC_MAP_TYPES.get(mechanic, MECHANIC_MAP_TYPES["Geral"]))
+def _is_specific_map(map_type):
+    return bool(map_type) and map_type != "Mapa normal"
+# Combinacao do mapa especifico (quando difere da do objetivo) e do
+# mapa normal de Expedicao (tabua de Expedicao, nao Irradiada: as 3
+# Irradiadas sao da Grande Expedicao).
+MAP_TYPE_COMBOS = {
+ ("Expedição", "Mapa normal"): [("expedicao","remanescente/verísio","remnant/verisium"),("expedicao","diários/runas","logbooks/runes"),("irradiada","monstros raros","rare monsters")],
+ ("Geral", "Cidade (4 tábuas)"): [("irradiada","mod. adicional","extra mod"),("irradiada","monstros raros","rare monsters"),("irradiada","efetividade/raridade","effectiveness/rarity")],
+ ("Delírio", "Grande Espelho / Simulacro"): [("delirio","fragmentos","fragments"),("delirio","espelhos","mirrors"),("delirio","tamanho de grupo","pack size")],
+ ("Supervisor/Chefes", "Cidadela / Pináculo"): [("irradiada","efetividade","effectiveness"),("irradiada","monstros raros","rare monsters"),("supervisor","qtd. do chefe","boss quantity")],
+}
+MAP_TYPE_STONE = {
+ ("Geral", "Cidade (4 tábuas)"): "Cidade aberta e densa (montanha/oceano): pedra 15, 6 mods, tamanho de grupo e raridade; cabe a 4ª tábua",
+ ("Ritual", "Cidade / Cabeça do Rei"): "Guarde Freedom of Faith para mapa com Cabeça do Rei; pedra 15 com tamanho de grupo e monstros raros",
+ ("Fenda", "Colônia da Colmeia"): "Mapa aberto para a Fenda estabilizar: pedra 15, tamanho de grupo e raridade dos monstros",
+ ("Abismo", "Cidade / Área purificada"): "Pedra 15 de 8 mods: efetividade, raridade dos monstros e quantidade (presságios/orbes)",
+ ("Delírio", "Grande Espelho / Simulacro"): "Pedra 15: tamanho de grupo alto e clear rápido sem parar; chefe no fim do espelho",
+ ("Expedição", "Mapa normal"): "Pedra 15 sobrevivível: efetividade e raridade dos monstros para remanescentes e diários",
+ ("Expedição", "Grande Expedição"): "Pedra 15, 8 mods: efetividade e raridade dos monstros; evitar tamanho de grupo",
+ ("Templo", "Cidade Vaal"): "Sinalizadores Vaal: pedra rápida e sobrevivível, cristais rápido; não precisa raridade máxima",
+ ("Supervisor/Chefes", "Cidadela / Pináculo"): "Chefe poderoso: pedra 15 que você termina e mata o chefe sem morrer; Supervisor só no 3º slot",
+}
 
 COMMON_STONE_OVERRIDES = {
  ("Geral","Moedas"): "Pedra 15, 6 mods: tamanho de grupo, raridade dos monstros, efetividade e raridade de itens",
@@ -295,7 +342,7 @@ COMMON_STONE_OVERRIDES = {
  ("Templo","Cristais/Infusores"): "Pedra rápida e sobrevivível; não precisa ser a mais forte em raridade",
  ("Supervisor/Chefes","Saque do chefe"): "Pedra 15: efetividade alta que você termina e mata o chefe sem morrer",
 }
-def common_stone_text(mechanic, goal, language="pt"):
+def common_stone_text(mechanic, goal, language="pt", map_type=None):
     """Pedra mais comum da mecanica/objetivo, com caracteristicas.
 
     Reaproveita a pedra ideal meta do objetivo correspondente, para a
@@ -303,7 +350,7 @@ def common_stone_text(mechanic, goal, language="pt"):
     a pedra mais comum daquele farm.
     """
     obj_idx = dict(mechanic_goals(mechanic)).get(goal, 0)
-    stone = COMMON_STONE_OVERRIDES.get((mechanic, goal)) or BEST_FARM_COMBOS[OBJECTIVES[obj_idx]]["stone"]
+    stone = MAP_TYPE_STONE.get((mechanic, map_type)) or COMMON_STONE_OVERRIDES.get((mechanic, goal)) or BEST_FARM_COMBOS[OBJECTIVES[obj_idx]]["stone"]
     label = "Most common stone" if language == "en" else "Pedra mais comum"
     return f"◆ {label}: {stone}"
 
@@ -324,7 +371,7 @@ _EN_EXACT = {
  "🔍 Detalhe": "🔍 Detail", "🏆 Melhores": "🏆 Best", "💰 Farm": "💰 Farm",
  "Calculadora de farm no mapa": "Map farm calculator",
  "Melhores combinações de farm": "Best farm combinations", "⚙ Opções": "⚙ Options", "⬆ Atualizar": "⬆ Update",
- "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "1) MECÂNICA": "1) MECHANIC", "2) O QUE FARMAR": "2) WHAT TO FARM", "3) COMBINAÇÃO MAIS COMUM": "3) MOST COMMON COMBINATION", "MODO": "MODE",
+ "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "1) MECÂNICA": "1) MECHANIC", "2) O QUE FARMAR": "2) WHAT TO FARM", "3) TIPO DE MAPA": "3) MAP TYPE", "4) COMBINAÇÃO MAIS COMUM": "4) MOST COMMON COMBINATION", "MODO": "MODE",
  "🎯 Uma por uma": "🎯 One by one", "● 10 pedras": "● 10 stones",
  "Copie as pedras que você tem na sua bag": "Copy the waystones in your bag",
  "Copie as tábuas que você tem na sua bag": "Copy the tablets in your bag",
@@ -2810,6 +2857,7 @@ def main():
              "language": os.environ.get("MESTRE_DEMO_LANG") if os.environ.get("MESTRE_DEMO_LANG") in LANGUAGES else (settings.get("language") if settings.get("language") in LANGUAGES else "pt"),
              "mechanic": MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) if MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) in MECHANICS else "Geral",
              "goal": GOAL_ALIASES.get(settings.get("goal"), settings.get("goal")) if GOAL_ALIASES.get(settings.get("goal"), settings.get("goal")) in [g for g, _i in mechanic_goals(MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) if MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) in MECHANICS else "Geral")] else mechanic_goals(MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) if MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) in MECHANICS else "Geral")[0][0],
+             "map_type": settings.get("map_type") if settings.get("map_type") in mechanic_map_types(MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) if MECHANIC_ALIASES.get(settings.get("mechanic"), settings.get("mechanic")) in MECHANICS else "Geral") else "Mapa normal",
              "last_single": None}
     def T(text):
         return tr(text, state["language"])
@@ -3062,7 +3110,13 @@ def main():
     goal_btns = {}
     # 3) Combinacao mais comum: faixa compacta (pequena como a parte de
     # baixo da foto aprovada), 3 tabuas reais lado a lado, nome pequenininho.
-    combo_head = tk.Label(top_frame, text="3) COMBINAÇÃO MAIS COMUM", bg=BG, fg=GOLD,
+    map_head = tk.Label(top_frame, text="3) TIPO DE MAPA", bg=BG, fg=GOLD,
+             anchor="w", font=(FONT, 9, "bold"))
+    map_head.pack(fill="x", pady=(2, 2))
+    map_frame = tk.Frame(top_frame, bg=BG)
+    map_frame.pack(fill="x")
+    map_btns = {}
+    combo_head = tk.Label(top_frame, text="4) COMBINAÇÃO MAIS COMUM", bg=BG, fg=GOLD,
              anchor="w", font=(FONT, 8, "bold"))
     combo_head.pack(fill="x", pady=(4, 1))
     common_frame = tk.Frame(top_frame, bg=PANEL, highlightbackground=BORDER,
@@ -3083,7 +3137,7 @@ def main():
         row = tk.Frame(common_frame, bg=PANEL)
         row.pack(fill="x")
         for i, (key, detail_pt, detail_en) in enumerate(
-                common_tablet_combo(state["mechanic"], state["goal"])):
+                common_tablet_combo(state["mechanic"], state["goal"], state["map_type"])):
             if i:
                 tk.Label(row, text="+", bg=PANEL, fg=GOLD,
                          font=(FONT, 11, "bold")).pack(side="left", padx=1)
@@ -3098,7 +3152,7 @@ def main():
         tk.Label(common_frame, bg=PANEL, fg=CREAM, anchor="w",
                  justify="left", wraplength=430, font=(FONT, 7),
                  text=common_stone_text(state["mechanic"], state["goal"],
-                                        state["language"])).pack(fill="x", pady=(2, 0))
+                                        state["language"], state["map_type"])).pack(fill="x", pady=(2, 0))
 
     def draw_chips():
         for mech, (b, color) in mechanic_btns.items():
@@ -3111,7 +3165,36 @@ def main():
             b.configure(bg=color if active else BTN,
                         fg="#14100a" if active else color,
                         text=GOALS_EN.get(goal, goal) if state["language"] == "en" else goal)
+        for map_type, (b, color) in map_btns.items():
+            active = state["map_type"] == map_type
+            b.configure(bg=color if active else BTN,
+                        fg="#14100a" if active else color,
+                        text=MAP_TYPES_EN.get(map_type, map_type) if state["language"] == "en" else map_type)
         draw_common_combo()
+
+    def build_map_chips():
+        # So os tipos da mecanica escolhida: Expedicao so Expedicao,
+        # Abismo so Abismo, e assim sucessivamente.
+        for child in map_frame.winfo_children():
+            child.destroy()
+        map_btns.clear()
+        if state["map_type"] not in mechanic_map_types(state["mechanic"]):
+            state["map_type"] = "Mapa normal"
+        for _i, map_type in enumerate(mechanic_map_types(state["mechanic"])):
+            color = CHIP_COLORS[(_i + 5) % len(CHIP_COLORS)]
+            b = tk.Button(map_frame, text=map_type, relief="flat", cursor="hand2",
+                          activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                          font=(FONT, 9, "bold"), padx=4, pady=4,
+                          command=lambda m=map_type: set_map_type(m))
+            b.pack(side="left", expand=True, fill="x", padx=(0 if _i == 0 else 4, 0))
+            map_btns[map_type] = (b, color)
+
+    def set_map_type(map_type):
+        state["map_type"] = map_type
+        settings["map_type"] = map_type
+        save_settings(settings)
+        draw_chips()
+        refresh(f"Farm: {farm_label(state['mechanic'], state['goal'])} · {map_type}. Combinação do tipo de mapa abaixo.")
 
     def build_goal_chips():
         for child in goal_frame.winfo_children():
@@ -3143,10 +3226,14 @@ def main():
 
     def set_mechanic(mechanic):
         state["mechanic"] = mechanic
+        state["map_type"] = "Mapa normal"
+        settings["map_type"] = state["map_type"]
+        build_map_chips()
         goal, obj_idx = mechanic_goals(mechanic)[0]
         build_goal_chips()
         set_goal(goal, OBJECTIVES[obj_idx])
 
+    build_map_chips()
     build_goal_chips()
 
     # Modo de visualizacao: uma por uma ou 10 pedras.
@@ -4834,7 +4921,8 @@ def main():
             b.configure(text=T(label))
         objective_head.configure(text=T("1) MECÂNICA"))
         goal_head.configure(text=T("2) O QUE FARMAR"))
-        combo_head.configure(text=T("3) COMBINAÇÃO MAIS COMUM"))
+        map_head.configure(text=T("3) TIPO DE MAPA"))
+        combo_head.configure(text=T("4) COMBINAÇÃO MAIS COMUM"))
         draw_chips()
         mode_head.configure(text=T("MODO"))
         mode_btns["uma"].configure(text=T("🎯 Uma por uma"))
