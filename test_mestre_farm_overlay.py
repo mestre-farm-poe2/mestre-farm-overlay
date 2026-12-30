@@ -383,14 +383,14 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.29.0"
+assert APP_VERSION == "1.30.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
 # --- v1.15: todos os tipos de farm visiveis como chips ---
 from mestre_farm_overlay import OBJECTIVES, OBJECTIVE_CHIPS
 assert [o for _l, o in OBJECTIVE_CHIPS] == OBJECTIVES
-assert len(OBJECTIVE_CHIPS) == 10
+assert len(OBJECTIVE_CHIPS) == 13
 print("CHIPS TODOS OS OBJETIVOS OK", [l for l, _o in OBJECTIVE_CHIPS])
 
 # --- v1.15: duplicadas e remover abaixo de 50 ---
@@ -685,8 +685,8 @@ Ganho de experiência no mapa aumentado em 18%
 Monstros têm a efetividade aumentada em 13%
 Favores adiados em Altares Ritualísticos no mapa reaparecem 25% mais rápido
 Favores recriados em Altares Ritualísticos no mapa têm o custo de tributo reduzido em 25%"""
-assert [analyze_item(_GOLD_STONE, o)["score"] for o in OBJECTIVES] == [60,63,55,63,60,57,54,59,57,59]
-assert [analyze_item(_GOLD_TABLET, o)["score"] for o in OBJECTIVES] == [81,80,80,79,80,92,92,56,56,56]
+assert [analyze_item(_GOLD_STONE, o)["score"] for o in OBJECTIVES] == [60,63,55,63,60,57,54,59,57,59,59,58,56]
+assert [analyze_item(_GOLD_TABLET, o)["score"] for o in OBJECTIVES] == [81,80,80,79,80,92,92,56,56,56,56,57,56]
 assert analyze_item(_GOLD_STONE, OBJECTIVES[0])["scoring_version"] == "1.0"
 print("FORMULA CONGELADA v1.0 OK")
 
@@ -916,3 +916,26 @@ assert 'font=(FONT, 13, "bold"), padx=14, pady=10' in _src
 assert "toggle_maximize" in _src and "_panel_resized" in _src
 assert "winfo_screenwidth" in _src and "maximize_btn" in _src
 print("TAXAS AUTOMATICAS + FARM LIMPO + MAXIMIZAR v1.29 OK")
+
+# --- v1.30: Expedicao, Templo, Overseer/Chefes ---
+from mestre_farm_overlay import (expedition_remnant_lines, runic_ward_lines,
+                                tablet_suggestions, meta_tablet_suggestions)
+assert OBJECTIVES[10].startswith("Expedição") and OBJECTIVES[11].startswith("Templo")
+assert OBJECTIVES[12].startswith("Overseer")
+_exp = analyze_item("Classe do Item: Tábuas\nRaridade: Raro\nTeste\nExpedition Tablet\nRestam 10 utilizações\n--------\nAdds a Verisium Remnant to a Map\nMonsters from Expedition drop more Verisium", OBJECTIVES[10])
+assert _exp["tablet_key"] == "expedition" and _exp["score"] >= 70, _exp
+assert any("Scouring Flame" in l for l in expedition_remnant_lines("Gasp Fire Ward"))
+assert any("Salvaguarda" in l for l in runic_ward_lines(0, {"peito": 180}))
+assert "Remnant" in meta_tablet_suggestions(OBJECTIVES[10])[0]
+print("EXPEDICAO TEMPLO OVERSEER v1.30 OK")
+
+# --- v1.30 categorias: mecanica -> objetivo mais comum primeiro ---
+from mestre_farm_overlay import MECHANICS, mechanic_goals, farm_label
+assert MECHANICS == ["Geral", "Ritual", "Fenda", "Abismo", "Delírio",
+                     "Expedição", "Templo", "Overseer/Chefes"]
+assert mechanic_goals("Ritual")[0][0] == "Itens raros"
+assert mechanic_goals("Expedição")[1][0] == "Verisium/Remnant"
+assert farm_label("Ritual", "Itens raros") == "Ritual · Itens raros"
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "1) MECÂNICA" in _src and "2) O QUE FARMAR" in _src
+print("CATEGORIAS MECANICA OBJETIVO v1.30 OK")

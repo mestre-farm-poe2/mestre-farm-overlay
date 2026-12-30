@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.29 - Path of Exile 2
+Mestre Farm Overlay v1.30 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -43,6 +43,9 @@ OBJECTIVES = [
     "Fenda (Breach)",
     "Abismo (Abyss)",
     "Delírio",
+    "Expedição (Verisium/Remnant)",
+    "Templo (Vaal)",
+    "Overseer / Chefes",
 ]
 PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
@@ -127,7 +130,7 @@ POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
                         "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.29.0"
+APP_VERSION = "1.30.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -155,24 +158,70 @@ THEMES = {
 }
 DEFAULT_THEME = "preto_amarelo"
 CHIP_COLORS = ["#f5b921", "#e5484d", "#30a46c", "#3e8ef7", "#8e6cc8",
-               "#f76b15", "#12a594", "#e93d82", "#6e56cf", "#46a758"]
+               "#f76b15", "#12a594", "#e93d82", "#6e56cf", "#46a758",
+               "#b7791f", "#7c3aed", "#dc2626"]
 # Todos os tipos de farm visiveis como chips (sem esconder no "+").
 OBJECTIVE_CHIPS = [("Moedas", OBJECTIVES[0]), ("Tablets venda", OBJECTIVES[1]),
                    ("XP", OBJECTIVES[2]), ("Sustentar pedras", OBJECTIVES[3]),
                    ("Itens raros", OBJECTIVES[4]), ("Únicos", OBJECTIVES[5]),
                    ("Ritual", OBJECTIVES[6]), ("Fenda", OBJECTIVES[7]),
-                   ("Abismo", OBJECTIVES[8]), ("Delírio", OBJECTIVES[9])]
+                   ("Abismo", OBJECTIVES[8]), ("Delírio", OBJECTIVES[9]),
+                   ("Expedição", OBJECTIVES[10]), ("Templo", OBJECTIVES[11]),
+                   ("Overseer/Chefes", OBJECTIVES[12])]
 LANGUAGES = ("pt", "en")
 OBJECTIVES_EN = ["Currency (Divine/Chaos/Exalted)", "Tablets to sell",
                  "XP / leveling", "Sustain waystones", "Rare items to sell",
                  "Rare uniques (Headhunter/Mageblood)",
                  "Ritual altars (tribute/omens)", "Breach", "Abyss",
-                 "Delirium"]
+                 "Delirium", "Expedition (Verisium/Remnant)",
+                 "Temple (Vaal)", "Overseer / Bosses"]
 OBJECTIVE_CHIPS_EN = [("Currency", OBJECTIVES[0]), ("Sell tablets", OBJECTIVES[1]),
                       ("XP", OBJECTIVES[2]), ("Sustain stones", OBJECTIVES[3]),
                       ("Rare items", OBJECTIVES[4]), ("Uniques", OBJECTIVES[5]),
                       ("Ritual", OBJECTIVES[6]), ("Breach", OBJECTIVES[7]),
-                      ("Abyss", OBJECTIVES[8]), ("Delirium", OBJECTIVES[9])]
+                      ("Abyss", OBJECTIVES[8]), ("Delirium", OBJECTIVES[9]),
+                      ("Expedition", OBJECTIVES[10]), ("Temple", OBJECTIVES[11]),
+                      ("Overseer/Bosses", OBJECTIVES[12])]
+
+# Categorias v2 aprovadas por Rafael: 1) mecanica, 2) dentro dela o
+# objetivo mais comum primeiro. O indice aponta para OBJECTIVES
+# (pontuacao existente, sem mudar nota/cor da mesma pedra).
+MECHANIC_CATEGORIES = [
+    ("Geral", [("Moedas", 0), ("Itens raros", 4), ("Tablets p/ vender", 1),
+               ("XP", 2), ("Sustentar pedras", 3)]),
+    ("Ritual", [("Itens raros", 6), ("Únicos raros", 5), ("Omens/Tributo", 6),
+                ("Moedas", 0), ("XP", 2), ("Tablets p/ vender", 1)]),
+    ("Fenda", [("Wombgifts/Hiveblood", 7), ("Moedas", 0), ("Itens raros", 4), ("XP", 2)]),
+    ("Abismo", [("Omens", 8), ("Moedas", 0), ("Ossos/Profundezas", 8),
+                ("Itens raros", 4), ("XP", 2)]),
+    ("Delírio", [("Fragmentos/Simulacrum", 9), ("Moedas", 0), ("Itens raros", 4), ("XP", 2)]),
+    ("Expedição", [("Moedas", 0), ("Verisium/Remnant", 10),
+                   ("Logbooks/Runas", 10), ("XP", 2)]),
+    ("Templo", [("Moedas", 0), ("Cristais/Infusores", 11), ("Itens raros", 4), ("XP", 2)]),
+    ("Overseer/Chefes", [("Loot do chefe", 12), ("Moedas", 0),
+                         ("Sustentar pedras", 3), ("XP", 2)]),
+]
+MECHANICS = [name for name, _goals in MECHANIC_CATEGORIES]
+MECHANIC_GOALS = dict(MECHANIC_CATEGORIES)
+MECHANICS_EN = {"Geral": "General", "Ritual": "Ritual", "Fenda": "Breach",
+                "Abismo": "Abyss", "Delírio": "Delirium", "Expedição": "Expedition",
+                "Templo": "Temple", "Overseer/Chefes": "Overseer/Bosses"}
+GOALS_EN = {"Moedas": "Currency", "Itens raros": "Rare items",
+            "Tablets p/ vender": "Sell tablets", "XP": "XP",
+            "Sustentar pedras": "Sustain stones", "Únicos raros": "Rare uniques",
+            "Omens/Tributo": "Omens/Tribute", "Omens": "Omens",
+            "Ossos/Profundezas": "Bones/Depths",
+            "Fragmentos/Simulacrum": "Fragments/Simulacrum",
+            "Verisium/Remnant": "Verisium/Remnant", "Logbooks/Runas": "Logbooks/Runes",
+            "Cristais/Infusores": "Crystals/Infusers", "Loot do chefe": "Boss loot",
+            "Wombgifts/Hiveblood": "Wombgifts/Hiveblood"}
+
+def mechanic_goals(mechanic):
+    return list(MECHANIC_GOALS.get(mechanic, MECHANIC_GOALS["Geral"]))
+
+def farm_label(mechanic, goal):
+    return f"{mechanic} · {goal}"
+
 
 def objective_text(objective, language="pt"):
     if language == "en" and objective in OBJECTIVES:
@@ -184,7 +233,7 @@ _EN_EXACT = {
  "🔍 Detalhe": "🔍 Detail", "🏆 Melhores": "🏆 Best", "💰 Farm": "💰 Farm",
  "Calculadora de farm no mapa": "Map farm calculator",
  "Melhores combinações de farm": "Best farm combinations", "⚙ Opções": "⚙ Options", "⬆ Atualizar": "⬆ Update",
- "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "MODO": "MODE",
+ "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "1) MECÂNICA": "1) MECHANIC", "2) O QUE FARMAR": "2) WHAT TO FARM", "MODO": "MODE",
  "🎯 Uma por uma": "🎯 One by one", "● 10 pedras": "● 10 stones",
  "Copie as pedras que você tem na sua bag": "Copy the waystones in your bag",
  "Copie as tablets que você tem na sua bag": "Copy the tablets in your bag",
@@ -375,6 +424,11 @@ GOOD_TABLET_PATTERNS = [
     (r"additional.*altar|altar adicional|altares adicionais|adiciona .*altares|altares ritualisticos|altares do ritual", 12, "altar adicional"),
     (r"simulacrum|fragmentos do simulacro", 10, "fragmentos de Delirio aumentados"),
     (r"verisium", 8, "Verisium aumentado"),
+    (r"verisium remnant|remnant.*verisium|remanescente.*verisium|additional.*remnant|remnant adicional", 16, "Remnant de Verisium adicional"),
+    (r"expedition.*monster|monstros da expedicao|monsters.*expedition", 10, "monstros da Expedicao recompensam mais"),
+    (r"vaal temple|templo vaal|temple.*room|sala.*templo|beacon|sinalizador", 12, "Templo Vaal / sinalizadores"),
+    (r"map boss|chefe do mapa|boss.*rarity|raridade.*chefe|overseer|supervisor", 12, "chefe do mapa recompensa mais"),
+    (r"boss.*quantity|quantidade.*chefe|boss.*experience|experiencia.*chefe", 10, "quantidade/XP do chefe"),
     (r"additional abyss|abismos adicionais|quatro abismos|four additional", 14, "abismos adicionais"),
     (r"experience|experiencia", 6, "experiencia aumentada"),
     (r"rare chests|baus raros", 6, "baus raros adicionais"),
@@ -484,6 +538,9 @@ def analyze_waystone(raw, objective, profile, archetype="Genérico"):
         OBJECTIVES[7]: dict(rarity=12, pack=20, mrarity=12, eff=10, drop=4),
         OBJECTIVES[8]: dict(rarity=12, pack=16, mrarity=14, eff=10, drop=4),
         OBJECTIVES[9]: dict(rarity=12, pack=20, mrarity=12, eff=10, drop=4),
+        OBJECTIVES[10]: dict(rarity=14, pack=18, mrarity=14, eff=10, drop=4),
+        OBJECTIVES[11]: dict(rarity=14, pack=14, mrarity=16, eff=10, drop=6),
+        OBJECTIVES[12]: dict(rarity=10, pack=8, mrarity=12, eff=16, drop=8),
     }[objective]
     score += weights["rarity"] * clamp(item_rarity / 45, 0, 1)
     score += weights["pack"] * clamp(pack / 25, 0, 1)
@@ -503,6 +560,10 @@ def analyze_waystone(raw, objective, profile, archetype="Genérico"):
         warnings.append("para item raro/unico, busque mais raridade de itens na pedra e no equipamento")
     if objective == OBJECTIVES[6] and pack < 10:
         warnings.append("para Ritual, tamanho de grupo baixo = menos monstros no circulo e menos tributo")
+    if objective == OBJECTIVES[10] and pack < 10:
+        warnings.append("para Expedicao, tamanho de grupo baixo = menos monstros nas explosoes e menos Verisium")
+    if objective == OBJECTIVES[12] and effectiveness < 15:
+        warnings.append("para Overseer/Chefes, efetividade baixa rende pouco do chefe")
     if objective in (OBJECTIVES[7], OBJECTIVES[9]) and pack < 10:
         warnings.append("para esse farm, densidade/tamanho de grupo esta baixo")
 
@@ -558,6 +619,9 @@ def analyze_tablet(raw, objective, profile):
         OBJECTIVES[7]: dict(irradiated=12, breach=24, abyss=10, delirium=10, ritual=8, expedition=8, overseer=8, temple=8, unknown=6),
         OBJECTIVES[8]: dict(irradiated=12, breach=10, abyss=24, delirium=10, ritual=8, expedition=8, overseer=8, temple=8, unknown=6),
         OBJECTIVES[9]: dict(irradiated=12, breach=10, abyss=10, delirium=24, ritual=8, expedition=8, overseer=8, temple=8, unknown=6),
+        OBJECTIVES[10]: dict(irradiated=12, breach=9, abyss=9, delirium=9, ritual=8, expedition=24, overseer=8, temple=8, unknown=6),
+        OBJECTIVES[11]: dict(irradiated=12, breach=9, abyss=9, delirium=9, ritual=9, expedition=8, overseer=9, temple=24, unknown=6),
+        OBJECTIVES[12]: dict(irradiated=14, breach=9, abyss=10, delirium=9, ritual=8, expedition=8, overseer=24, temple=9, unknown=6),
     }
     score = float(base_by_objective[objective].get(key, 8))
     reasons.append(f"tablet {label}")
@@ -567,6 +631,12 @@ def analyze_tablet(raw, objective, profile):
         reasons.append("tablet de Ritual: e o caminho dos altares/tributo")
     if objective in (OBJECTIVES[5], OBJECTIVES[6]) and key != "ritual":
         warnings.append("para altares/unico raro, prefira tablet de Ritual")
+    if objective == OBJECTIVES[10] and key == "expedition":
+        reasons.append("tablet de Expedicao: Remnant de Verisium, runas e Salvaguarda Runica")
+    if objective == OBJECTIVES[11] and key == "temple":
+        reasons.append("tablet de Templo: caminho do Templo Vaal/sinalizadores")
+    if objective == OBJECTIVES[12] and key == "overseer":
+        reasons.append("tablet Overseer: chefe do mapa mais forte e recompensador")
     score += 12 * clamp(uses / 10, 0, 1)
     if uses >= 10:
         reasons.append("10 usos (cheia)")
@@ -587,7 +657,9 @@ def analyze_tablet(raw, objective, profile):
     score += min(58, good)
     # Tablet da mecanica errada nao serve para objetivo focado, mesmo sendo boa no geral.
     focused = {OBJECTIVES[5]: "ritual", OBJECTIVES[6]: "ritual", OBJECTIVES[7]: "breach",
-               OBJECTIVES[8]: "abyss", OBJECTIVES[9]: "delirium"}
+               OBJECTIVES[8]: "abyss", OBJECTIVES[9]: "delirium",
+               OBJECTIVES[10]: "expedition", OBJECTIVES[11]: "temple",
+               OBJECTIVES[12]: "overseer"}
     if objective in focused and key != focused[objective]:
         score -= 20
         warnings.append("tablet de outra mecanica: nota reduzida para esse objetivo")
@@ -643,6 +715,16 @@ def tablet_suggestions(raw, objective=OBJECTIVES[0]):
     if re.search(r"reroll|rerrolar|rerrolagens", n):
         out.append("Rerrolagens: rerrole oferta fraca cedo, com tributo "
                    "sobrando para adiar o que prestar.")
+    if key == "expedition":
+        out.append("Remnant: confira recompensas e runas antes de detonar "
+                   "(Gasp + Fire + Ward = Scouring Flame). Verisium reforja "
+                   "armadura na Bigorna e da Salvaguarda Runica.")
+    if key == "temple":
+        out.append("Templo: guarde para pedra forte; confira sinalizadores "
+                   "e recompensa antes de gastar a tablet.")
+    if key == "overseer":
+        out.append("Overseer/Chefes: so rode se mata o chefe sem morrer; "
+                   "efetividade na pedra aumenta a recompensa.")
     if key == "ritual" and objective not in (OBJECTIVES[5], OBJECTIVES[6]):
         out.append("Tablet de Ritual rende mais nos objetivos Unicos "
                    "raros ou Altares do Ritual.")
@@ -650,6 +732,39 @@ def tablet_suggestions(raw, objective=OBJECTIVES[0]):
         out.append("Use na pedra com mais tamanho de grupo/monstros "
                    "raros para esse objetivo.")
     return out[:4]
+
+
+RUNE_GEM_COMBOS = {
+    frozenset(("gasp", "fire", "ward")): "Scouring Flame",
+}
+
+
+def expedition_remnant_lines(raw):
+    """Linhas de ajuda p/ Remnant de Verisium copiado/conferido."""
+    n = norm(raw)
+    runes = [r for r in ("gasp", "fire", "ward") if r in n]
+    lines = ["Remnant de Verisium: confira recompensas e runas antes de detonar."]
+    combo = RUNE_GEM_COMBOS.get(frozenset(runes))
+    if combo:
+        lines.append(f"Runas {' + '.join(r.title() for r in runes)} = gema {combo}.")
+    lines.append("Verisium: Ctrl+C soma na aba Farm; na Bigorna reforja "
+                 "armadura e da Salvaguarda Runica.")
+    return lines
+
+
+def runic_ward_lines(have=0, costs=None):
+    """Calculadora simples de Salvaguarda Runica (quanto falta)."""
+    have = max(0, float(have or 0))
+    lines = []
+    if have <= 0:
+        lines.append("⚠ Salvaguarda Runica 0: gema que cobra salvaguarda "
+                     "(ex.: Scouring Flame) nao funciona. Reforce uma "
+                     "armadura na Bigorna de Verisium.")
+    for label, cost in (costs or {}).items():
+        falta = max(0.0, float(cost) - have)
+        lines.append(f"{label}: custo {float(cost):.0f}, voce tem {have:.0f}, "
+                     f"faltam {falta:.0f} de Verisium/salvaguarda.")
+    return lines
 
 
 def analyze_item(raw, objective=OBJECTIVES[0], profile=PROFILES[0], archetype="Genérico"):
@@ -1177,6 +1292,12 @@ def analyze_combo(items, objective):
         score += 5; notes.append("sinergia: Abismos empilhados")
     if objective == OBJECTIVES[9] and keys.count("delirium") >= 2:
         score += 5; notes.append("sinergia: Delirio empilhado")
+    if objective == OBJECTIVES[10] and keys.count("expedition") >= 2:
+        score += 5; notes.append("sinergia: Expedicoes empilhadas (mais Remnant/Verisium)")
+    if objective == OBJECTIVES[11] and keys.count("temple") >= 2:
+        score += 5; notes.append("sinergia: Templos empilhados")
+    if objective == OBJECTIVES[12] and keys.count("overseer") >= 2:
+        score += 5; notes.append("sinergia: Overseer empilhado no chefe")
     score = round(clamp(score))
     return {"score": score, "verdict": verdict_for(score), "notes": notes,
             "stone": stone, "tablets": tablets}
@@ -1245,6 +1366,9 @@ def stone_shortcomings(stone, objective):
         OBJECTIVES[7]: ["pack", "item_rarity"],
         OBJECTIVES[8]: ["pack", "monster_rarity"],
         OBJECTIVES[9]: ["pack", "item_rarity"],
+        OBJECTIVES[10]: ["pack", "monster_rarity", "item_rarity"],
+        OBJECTIVES[11]: ["monster_rarity", "item_rarity", "pack"],
+        OBJECTIVES[12]: ["effectiveness", "monster_rarity"],
     }.get(objective, [])
     checks.sort(key=lambda c: (priority.index(c[0])
                                if c[0] in priority else len(priority)))
@@ -1324,6 +1448,13 @@ META_TABLETS = {
                     "raros dos abismos e quatro abismos adicionais."],
     OBJECTIVES[9]: ["Delirio: pilhas de fragmentos maiores (15-30%), "
                     "nevoa dissipando mais devagar e tamanho de grupo."],
+    OBJECTIVES[10]: ["Expedicao: Remnant de Verisium adicional, monstros "
+                     "da Expedicao dropando mais Verisium e efetividade; "
+                     "4 tablets de Expedicao abrem Remnant extra."],
+    OBJECTIVES[11]: ["Templo: tablet de Templo com efetividade, monstros "
+                     "raros e raridade; guardar para pedra forte."],
+    OBJECTIVES[12]: ["Overseer: recompensa/quantidade do chefe, efetividade "
+                     "e raridade; so com build que mata o chefe rapido."],
 }
 
 
@@ -1396,6 +1527,24 @@ BEST_FARM_COMBOS = {
                  "Delirio: fragmentos + tamanho de grupo",
                  "Irradiada: monstros raros/efetividade"],
         why="Fragmentos do Simulacro pagam o farm; nao pare no meio da nevoa."),
+    OBJECTIVES[10]: dict(
+        stone="Pedra 15: tamanho de grupo, monstros raros e raridade altos",
+        tablets=["Expedicao: Remnant de Verisium adicional",
+                 "Expedicao: monstros dropam mais Verisium",
+                 "Irradiada: monstros raros/efetividade"],
+        why="Verisium e runas do Remnant pagam: Gasp + Fire + Ward = Scouring Flame; Verisium reforja armadura na Bigorna (Salvaguarda Runica). Nao detone sem conferir as runas."),
+    OBJECTIVES[11]: dict(
+        stone="Pedra 15 forte: raridade, monstros raros e efetividade",
+        tablets=["Templo: efetividade + monstros raros",
+                 "Templo: raridade de itens",
+                 "Irradiada: monstros raros/efetividade"],
+        why="Templo Vaal concentra recompensa; nao gaste tablet de Templo em pedra fraca."),
+    OBJECTIVES[12]: dict(
+        stone="Pedra 15: efetividade alta que voce termina sem morrer",
+        tablets=["Overseer: recompensa do chefe + efetividade",
+                 "Overseer: quantidade/raridade do chefe",
+                 "Irradiada: efetividade/monstros raros"],
+        why="O lucro vem do chefe: se ele demora ou mata voce, o farm nao paga."),
 }
 
 
@@ -1477,6 +1626,20 @@ META_TIPS = {
         "Delirio: densidade e velocidade; tablet com fragmentos do Simulacro e monstros raros.",
         "Nao pare no meio da neblina: mapa rapido e continuo rende mais.",
     ],
+    OBJECTIVES[10]: [
+        "Expedicao: confira recompensas e runas do Remnant antes de detonar (Gasp + Fire + Ward = Scouring Flame).",
+        "Verisium soma na aba Farm com Ctrl+C; na Bigorna ele reforja armadura e da Salvaguarda Runica.",
+        "Gema que cobra Salvaguarda Runica nao funciona com 0 de salvaguarda: reforce uma peca antes.",
+        "Pedra com tamanho de grupo/monstros raros: mais monstros nas explosoes, mais Verisium.",
+    ],
+    OBJECTIVES[11]: [
+        "Templo: guarde tablet de Templo para pedra forte e confira a recompensa antes de gastar.",
+        "Raridade e monstros raros na pedra aumentam o retorno do Templo Vaal.",
+    ],
+    OBJECTIVES[12]: [
+        "Overseer/Chefes: efetividade na pedra e recompensa do chefe na tablet.",
+        "So rode se mata o chefe sem morrer; morte apaga o lucro do mapa.",
+    ],
 }
 
 
@@ -1522,6 +1685,18 @@ RECEITAS = {
     OBJECTIVES[9]: ("Delírio",
         ["Tablet com fragmentos do Simulacro", "Densidade e velocidade de clear",
          "Nao parar no meio da neblina"]),
+    OBJECTIVES[10]: ("Expedição (Verisium/Remnant)",
+        ["Tablets de Expedicao: Remnant adicional e mais Verisium",
+         "Pedra com tamanho de grupo, monstros raros e raridade",
+         "Remnant: conferir runas antes de detonar (Gasp + Fire + Ward = Scouring Flame)",
+         "Verisium na Bigorna: reforjar armadura p/ Salvaguarda Runica",
+         "Aviso: gema que cobra Salvaguarda nao atira com salvaguarda 0"]),
+    OBJECTIVES[11]: ("Templo (Vaal)",
+        ["Tablets de Templo em pedra forte", "Raridade, monstros raros e efetividade",
+         "Conferir recompensa/sinalizadores antes de gastar"]),
+    OBJECTIVES[12]: ("Overseer / Chefes",
+        ["Tablets Overseer: recompensa do chefe", "Pedra com efetividade alta",
+         "So rodar se mata o chefe sem morrer"]),
 }
 
 
@@ -2540,6 +2715,8 @@ def main():
              "timer_running": False, "timer_started": None, "timer_elapsed": 0,
              "mode": settings.get("view_mode") if settings.get("view_mode") in VIEW_MODES else "uma",
              "language": os.environ.get("MESTRE_DEMO_LANG") if os.environ.get("MESTRE_DEMO_LANG") in LANGUAGES else (settings.get("language") if settings.get("language") in LANGUAGES else "pt"),
+             "mechanic": settings.get("mechanic") if settings.get("mechanic") in MECHANICS else "Geral",
+             "goal": settings.get("goal") if settings.get("goal") in [g for g, _i in mechanic_goals(settings.get("mechanic") if settings.get("mechanic") in MECHANICS else "Geral")] else mechanic_goals(settings.get("mechanic") if settings.get("mechanic") in MECHANICS else "Geral")[0][0],
              "last_single": None}
     def T(text):
         return tr(text, state["language"])
@@ -2766,33 +2943,78 @@ def main():
                    font=(FONT, 11, "bold"))
     msg.pack(fill="x")
 
-    # Todos os tipos de farm visiveis como chips, em duas fileiras.
-    objective_head = tk.Label(top_frame, text="TIPO DE FARM / OBJETIVO", bg=BG, fg=GOLD,
+    # Categorias v2: 1) mecanica, 2) objetivo mais comum primeiro,
+    # mantendo cores/padrao dos chips ja implementados.
+    objective_head = tk.Label(top_frame, text="1) MECÂNICA", bg=BG, fg=GOLD,
              anchor="w", font=(FONT, 9, "bold"))
     objective_head.pack(fill="x", pady=(6, 2))
     objective_var = tk.StringVar(value=state["objective"])
-    chip_btns = {}
-    chip_colors = {}
-    for _i, (label, objective) in enumerate(OBJECTIVE_CHIPS):
-        if _i % 5 == 0:
-            obj_row = tk.Frame(top_frame, bg=BG)
-            obj_row.pack(fill="x", pady=(0, 4))
-        chip_colors[objective] = CHIP_COLORS[_i % len(CHIP_COLORS)]
-        b = tk.Button(obj_row, text=label, relief="flat", cursor="hand2",
+    mechanic_btns = {}
+    for _i, _mech in enumerate(MECHANICS):
+        if _i % 4 == 0:
+            mech_row = tk.Frame(top_frame, bg=BG)
+            mech_row.pack(fill="x", pady=(0, 4))
+        _color = CHIP_COLORS[_i % len(CHIP_COLORS)]
+        b = tk.Button(mech_row, text=_mech, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground="#ffffff",
-                      font=(FONT, 9, "bold"), padx=6, pady=4,
-                      command=lambda o=objective: objective_var.set(o))
-        b.pack(side="left", expand=True, fill="x", padx=(0 if _i % 5 == 0 else 4, 0))
-        chip_btns[objective] = b
+                      font=(FONT, 9, "bold"), padx=4, pady=4,
+                      command=lambda m=_mech: set_mechanic(m))
+        b.pack(side="left", expand=True, fill="x", padx=(0 if _i % 4 == 0 else 4, 0))
+        mechanic_btns[_mech] = (b, _color)
+    goal_head = tk.Label(top_frame, text="2) O QUE FARMAR", bg=BG, fg=GOLD,
+             anchor="w", font=(FONT, 9, "bold"))
+    goal_head.pack(fill="x", pady=(2, 2))
+    goal_frame = tk.Frame(top_frame, bg=BG)
+    goal_frame.pack(fill="x")
+    goal_btns = {}
 
     def draw_chips():
-        for objective, b in chip_btns.items():
-            active = objective_var.get() == objective
-            color = chip_colors.get(objective, GOLD)
+        for mech, (b, color) in mechanic_btns.items():
+            active = state["mechanic"] == mech
             b.configure(bg=color if active else BTN,
-                        fg="#14100a" if active else color)
+                        fg="#14100a" if active else color,
+                        text=MECHANICS_EN[mech] if state["language"] == "en" else mech)
+        for goal, (b, color) in goal_btns.items():
+            active = state["goal"] == goal
+            b.configure(bg=color if active else BTN,
+                        fg="#14100a" if active else color,
+                        text=GOALS_EN.get(goal, goal) if state["language"] == "en" else goal)
 
-    draw_chips()
+    def build_goal_chips():
+        for child in goal_frame.winfo_children():
+            child.destroy()
+        goal_btns.clear()
+        for _i, (goal, obj_idx) in enumerate(mechanic_goals(state["mechanic"])):
+            if _i % 3 == 0:
+                row = tk.Frame(goal_frame, bg=BG)
+                row.pack(fill="x", pady=(0, 4))
+            color = CHIP_COLORS[(_i + 2) % len(CHIP_COLORS)]
+            b = tk.Button(row, text=goal, relief="flat", cursor="hand2",
+                          activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                          font=(FONT, 9, "bold"), padx=4, pady=4,
+                          command=lambda g=goal, o=OBJECTIVES[obj_idx]: set_goal(g, o))
+            b.pack(side="left", expand=True, fill="x", padx=(0 if _i % 3 == 0 else 4, 0))
+            goal_btns[goal] = (b, color)
+        draw_chips()
+
+    def set_goal(goal, objective):
+        state["goal"] = goal
+        settings["mechanic"] = state["mechanic"]
+        settings["goal"] = goal
+        save_settings(settings)
+        if objective_var.get() == objective:
+            draw_chips()
+            refresh(f"Farm: {farm_label(state['mechanic'], goal)}. Pedras e tablets reordenadas — melhor em cima.")
+        else:
+            objective_var.set(objective)
+
+    def set_mechanic(mechanic):
+        state["mechanic"] = mechanic
+        goal, obj_idx = mechanic_goals(mechanic)[0]
+        build_goal_chips()
+        set_goal(goal, OBJECTIVES[obj_idx])
+
+    build_goal_chips()
 
     # Modo de visualizacao: uma por uma ou 10 pedras.
     mode_row = tk.Frame(top_frame, bg=BG)
@@ -2876,7 +3098,7 @@ def main():
                            highlightthickness=1, padx=12, pady=12)
     combo_intro = tk.Label(combo_frame,
              text="1) Copie a pedra desejada com Ctrl+C.\n"
-                  "2) Escolha o objetivo nos chips acima.\n"
+                  "2) Escolha a mecânica e o objetivo nos chips acima.\n"
                   "3) Copie as tablets e gere as melhores para essa pedra.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left",
              wraplength=410, font=(FONT, 9))
@@ -4243,7 +4465,7 @@ def main():
         draw_single()
         if state["tab"] == "🏆 Melhores":
             draw_best_combos()
-        refresh(f"Objetivo: {state['objective']}. Pedras e tablets reordenadas — melhor em cima.")
+        refresh(f"Farm: {farm_label(state['mechanic'], state['goal'])}. Pedras e tablets reordenadas — melhor em cima.")
         if state["tab"] == "▦ Tablets" and state["selected_tablet"] is not None \
                 and state["selected_tablet"] < capture_tablets.count:
             show_tablet_attrs(state["selected_tablet"])
@@ -4474,21 +4696,20 @@ def main():
         for name, b in tab_btns.items():
             label = {"🎯 Uma por uma": "🎯 Uma por uma", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙", "💰 Farm": "💰 Farm", "🏆 Melhores": "🏆 Top", "🔍 Detalhe": "🔍 Det."}.get(name, name)
             b.configure(text=T(label))
-        chips = OBJECTIVE_CHIPS_EN if lang == "en" else OBJECTIVE_CHIPS
-        for label, objective in chips:
-            chip_btns[objective].configure(text=label)
-        objective_head.configure(text=T("TIPO DE FARM / OBJETIVO"))
+        objective_head.configure(text=T("1) MECÂNICA"))
+        goal_head.configure(text=T("2) O QUE FARMAR"))
+        draw_chips()
         mode_head.configure(text=T("MODO"))
         mode_btns["uma"].configure(text=T("🎯 Uma por uma"))
         mode_btns["dez"].configure(text=T("● 10 pedras"))
         update_btn.configure(text=T("⬆ Atualizar"))
         combo_intro.configure(text=(
             "1) Copy the desired waystone with Ctrl+C.\n"
-            "2) Choose the objective in the chips above.\n"
+            "2) Choose mechanic and goal in the chips above.\n"
             "3) Copy the tablets and generate the best ones for it."
             if lang == "en" else
             "1) Copie a pedra desejada com Ctrl+C.\n"
-            "2) Escolha o objetivo nos chips acima.\n"
+            "2) Escolha a mecânica e o objetivo nos chips acima.\n"
             "3) Copie as tablets e gere as melhores para essa pedra."))
         combo_btn.configure(text=T("🧩 Gerar melhor combinação"))
         single_name.configure(text=T("Copie uma pedra ou tablet com Ctrl+C"))
