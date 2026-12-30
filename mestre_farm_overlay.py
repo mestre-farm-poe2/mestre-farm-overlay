@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.27 - Path of Exile 2
+Mestre Farm Overlay v1.29 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -95,9 +95,39 @@ CURRENCY_TYPES = [
 ]
 CURRENCY_KEYS = [key for key, _label in CURRENCY_TYPES]
 CURRENCY_LABELS = dict(CURRENCY_TYPES)
+# Taxas de reserva (valor de 1 unidade em Divine), lidas em 30/12/2026
+# da liga Conquerors of Wraeclast. Servem para a conversao ja nascer
+# somando; ao abrir, o programa busca taxas novas no poe.ninja (1x/hora,
+# com cache) e substitui estes valores. Sem rede, usa a reserva/cache.
+DEFAULT_CURRENCY_VALUES_DIVINE = {
+    "divine": 1.0, "exalted": 0.00265, "greater_exalted": 0.0162,
+    "perfect_exalted": 2.52, "chaos": 0.0694, "greater_chaos": 0.203,
+    "perfect_chaos": 4.18, "mirror": 3440.0, "annulment": 0.529,
+    "fracturing": 3.74, "vaal": 0.00978, "regal": 0.00248,
+    "greater_regal": 0.00653, "perfect_regal": 0.064,
+    "alchemy": 0.003, "chance": 0.032, "transmutation": 0.000813,
+    "greater_transmutation": 0.000631, "perfect_transmutation": 0.0424,
+    "augmentation": 0.000734, "greater_augmentation": 0.00119,
+    "perfect_augmentation": 0.173, "lesser_jewellers": 0.000125,
+    "greater_jewellers": 0.00531, "perfect_jewellers": 0.304,
+    "gemcutters": 0.0118, "glassblowers": 0.00853,
+    "armourers": 0.00604, "blacksmiths": 0.00472,
+    "arcanists": 0.00557, "artificers": 0.00257,
+    "wisdom": 0.0000522, "transmutation_shard": 0.00133,
+    "regal_shard": 0.000379, "chance_shard": 0.00352,
+    "artificers_shard": 0.0015,
+}
+DEFAULT_DIVINE_IN_CHAOS = 14.42
+DEFAULT_DIVINE_IN_EXALTED = 376.9
+POE_NINJA_LEAGUES_API = "https://poe.ninja/poe2/api/economy/leagues"
+POE_NINJA_OVERVIEW_API = (
+    "https://poe.ninja/poe2/api/economy/exchange/current/overview")
+POE_NINJA_RATE_TYPES = ["Currency", "Fragments", "Abyss", "Essences",
+                        "SoulCores", "Runes", "Ritual", "Expedition",
+                        "Delirium", "Breach", "Verisium"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.28.0"
+APP_VERSION = "1.29.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -1553,16 +1583,24 @@ def farm_stats(entries, period="Por hora (tudo)", now=None,
                 "per_hour": (total / hours) if hours else 0,
                 "per_map": (total / len(sel)) if sel else 0}
     out["currencies"] = currencies
-    values = {"divine": 1.0}
+    # Conversao automatica: reserva/cache entram por baixo e qualquer
+    # valor informado (taxa buscada ou ajuste manual) vence.
+    values = dict(DEFAULT_CURRENCY_VALUES_DIVINE)
     for key, value in (currency_values or {}).items():
-        values[key] = parse_farm_number(value)
+        if parse_farm_number(value):
+            values[key] = parse_farm_number(value)
     converted = sum(c["total"] * values.get(key, 0)
                     for key, c in currencies.items())
     out["converted_divine"] = converted
     out["converted_divine_per_hour"] = (converted / hours) if hours else 0
     out["converted_divine_per_map"] = (converted / len(sel)) if sel else 0
-    out["equivalent_chaos"] = converted * parse_farm_number(divine_in_chaos)
-    out["equivalent_exalted"] = converted * parse_farm_number(divine_in_exalted)
+    chaos_rate = parse_farm_number(divine_in_chaos) or DEFAULT_DIVINE_IN_CHAOS
+    exalted_rate = (parse_farm_number(divine_in_exalted)
+                    or DEFAULT_DIVINE_IN_EXALTED)
+    out["divine_in_chaos"] = chaos_rate
+    out["divine_in_exalted"] = exalted_rate
+    out["equivalent_chaos"] = converted * chaos_rate
+    out["equivalent_exalted"] = converted * exalted_rate
     out["equivalent_chaos_per_hour"] = (out["equivalent_chaos"] / hours) if hours else 0
     out["equivalent_exalted_per_hour"] = (out["equivalent_exalted"] / hours) if hours else 0
     # Lucro total convertido: moedas convertidas + loot - custo.
@@ -1620,7 +1658,7 @@ def stats_texto(entries, period="Por hora (tudo)", now=None,
         lines.append(f"💰 Lucro total convertido: {st['total_profit_divine']:.2f} Divine"
                      f"  •  {st['total_profit_divine_per_hour']:.2f}/hora"
                      f"  •  {st['total_profit_divine_per_map']:.2f}/mapa")
-        lines.append("Cotação editável na aba Farm; moeda sem valor em Divine não entra na conversão.")
+        lines.append("Taxas automáticas do poe.ninja (reserva offline se não houver rede); moeda sem taxa conhecida não entra na conversão.")
         lines += ["", "Moedas farmadas:"]
         for key in tracked:
             c = st["currencies"][key]
@@ -1646,6 +1684,127 @@ def parse_farm_number(value):
         return max(0.0, float(str(value or "").strip().replace(",", ".") or 0))
     except Exception:
         return 0.0
+
+
+def currency_value_divine(key, label=None, values=None, values_by_name=None):
+    """Valor de 1 unidade em Divine: taxa buscada, reserva ou nome."""
+    values = values or {}
+    if parse_farm_number(values.get(key)):
+        return parse_farm_number(values.get(key))
+    if label and values_by_name:
+        value = parse_farm_number(values_by_name.get(norm(label)))
+        if value:
+            return value
+    return DEFAULT_CURRENCY_VALUES_DIVINE.get(key, 0.0)
+
+
+def parse_poe_ninja_currency_rates(payloads, league=""):
+    """Respostas do poe.ninja -> taxas em Divine + Divine/Chaos/Exalted.
+
+    Cada overview traz lines[].primaryValue na moeda base da liga
+    (core.primary) e core.rates = quantas de cada outra moeda 1 unidade
+    da base compra. Convertendo pela base, a conta vale mesmo se a base
+    mudar de Divine para Exalted/Chaos.
+    """
+    if isinstance(payloads, dict):
+        payloads = list(payloads.values())
+    label_to_key = {norm(label): key for key, label in CURRENCY_TYPES}
+    values = {}
+    values_by_name = {}
+    divine_in_chaos = 0.0
+    divine_in_exalted = 0.0
+    for payload in payloads or []:
+        if not isinstance(payload, dict):
+            continue
+        core = payload.get("core") or {}
+        primary = str(core.get("primary") or "divine").lower()
+        rates = core.get("rates") or {}
+
+        def per_primary(currency):
+            if currency == primary:
+                return 1.0
+            return parse_farm_number(rates.get(currency))
+
+        divine_per_primary = per_primary("divine")
+        if not divine_per_primary:
+            continue
+        if per_primary("chaos"):
+            divine_in_chaos = per_primary("chaos") / divine_per_primary
+        if per_primary("exalted"):
+            divine_in_exalted = per_primary("exalted") / divine_per_primary
+        items = payload.get("items") or core.get("items") or []
+        if isinstance(items, dict):
+            items = [{"id": k, **(v if isinstance(v, dict) else {"name": v})}
+                     for k, v in items.items()]
+        name_by_id = {}
+        for item in items or []:
+            if isinstance(item, dict) and item.get("id") is not None:
+                name_by_id[str(item["id"])] = str(
+                    item.get("name") or item.get("detailsId") or "")
+        for line in payload.get("lines") or []:
+            if not isinstance(line, dict):
+                continue
+            primary_value = parse_farm_number(line.get("primaryValue"))
+            if not primary_value:
+                continue
+            value_divine = primary_value * divine_per_primary
+            line_id = str(line.get("id") or "")
+            name = (line.get("name") or name_by_id.get(line_id)
+                    or line.get("detailsId") or line_id)
+            name = str(name).replace("-", " ").strip()
+            if name:
+                values_by_name[norm(name)] = value_divine
+            key = label_to_key.get(norm(name))
+            if key:
+                values[key] = value_divine
+            elif line_id in CURRENCY_LABELS:
+                values[line_id] = value_divine
+    if not values:
+        return None
+    values.setdefault("divine", 1.0)
+    return {
+        "league": league,
+        "fetched_at": datetime.now().isoformat(timespec="seconds"),
+        "values": values,
+        "values_by_name": values_by_name,
+        "divine_in_chaos": divine_in_chaos or DEFAULT_DIVINE_IN_CHAOS,
+        "divine_in_exalted": divine_in_exalted or DEFAULT_DIVINE_IN_EXALTED,
+        "source": "poe.ninja",
+    }
+
+
+def fetch_currency_rates(fetch_json=None):
+    """Busca taxas atuais da liga vigente no poe.ninja (1x, com cache)."""
+    fetch = fetch_json or fetch_json_url
+    leagues = fetch(POE_NINJA_LEAGUES_API)
+    league = ""
+    if isinstance(leagues, list) and leagues:
+        first = leagues[0] if isinstance(leagues[0], dict) else {}
+        league = str(first.get("id") or first.get("name") or "")
+    if not league:
+        league = "Conquerors of Wraeclast"
+    from urllib.parse import quote
+    payloads = []
+    for rate_type in POE_NINJA_RATE_TYPES:
+        url = (f"{POE_NINJA_OVERVIEW_API}?league={quote(league)}"
+               f"&type={quote(rate_type)}")
+        try:
+            payloads.append(fetch(url))
+        except Exception:
+            if rate_type == "Currency":
+                raise
+    return parse_poe_ninja_currency_rates(payloads, league=league)
+
+
+def currency_rates_stale(cache, max_age_seconds=3600, now=None):
+    """True se nao ha cache de taxas ou ele passou de 1 hora."""
+    if not isinstance(cache, dict) or not cache.get("values"):
+        return True
+    try:
+        fetched = datetime.fromisoformat(str(cache.get("fetched_at")))
+    except Exception:
+        return True
+    return ((now or datetime.now()) - fetched).total_seconds() > max_age_seconds
 
 
 def make_farm_entry(objective, minutes=0, divine=0, exalted=0, chaos=0,
@@ -1841,17 +2000,24 @@ def _powershell_json(url):
     return json.loads(out.stdout)
 
 
-def fetch_latest_release(url=GITHUB_RELEASES_API):
+def fetch_json_url(url):
+    """GET JSON (urllib; no Windows sem _ssl, PowerShell com TLS)."""
     try:
         import urllib.request
-        req = urllib.request.Request(url, headers={"User-Agent": "MestreFarm",
-                                                   "Accept": "application/vnd.github+json"})
+        req = urllib.request.Request(
+            url, headers={"User-Agent": "MestreFarm/1.29 (+github.com/"
+                          "mestre-farm-poe2/mestre-farm-overlay)",
+                          "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=15) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except Exception:
         if sys.platform.startswith("win"):
             return _powershell_json(url)
         raise
+
+
+def fetch_latest_release(url=GITHUB_RELEASES_API):
+    return fetch_json_url(url)
 
 
 def check_for_update(current=APP_VERSION, fetch=None):
@@ -2535,7 +2701,32 @@ def main():
                          bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
                          activebackground=BTN_ACTIVE, font=(FONT, 9, "bold"),
                          padx=7, pady=1)
+    panel_max = {"on": False, "geometry": "460x812+116+20"}
+    def toggle_maximize():
+        """Maximiza/restaura a telinha; o conteudo se adapta organizado."""
+        if panel_max["on"]:
+            panel.geometry(panel_max["geometry"])
+            panel_max["on"] = False
+            maximize_btn.configure(text="⛶")
+        else:
+            panel_max["geometry"] = panel.geometry()
+            width = max(460, panel.winfo_screenwidth() - 24)
+            height = max(812, panel.winfo_screenheight() - 48)
+            panel.geometry(f"{width}x{height}+12+12")
+            panel_max["on"] = True
+            maximize_btn.configure(text="🗗")
+        panel.lift(); panel.attributes("-topmost", True)
+    maximize_btn = tk.Button(bar, text="⛶", command=toggle_maximize,
+                             bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
+                             activebackground=BTN_ACTIVE,
+                             font=(FONT, 10, "bold"), padx=7, pady=1)
+    maximize_btn.pack(side="right", padx=2, pady=3)
     hide_btn.pack(side="right", padx=2, pady=3)
+    options_btn = tk.Button(bar, text="⚙", bg=BTN, fg=GOLD, relief="flat",
+                            cursor="hand2", activebackground=BTN_ACTIVE,
+                            font=(FONT, 10, "bold"), padx=7, pady=1,
+                            command=lambda: show_tab("⚙ Opções"))
+    options_btn.pack(side="right", padx=2, pady=3)
     # Botão Atualizar: cor dourada de antes e só aparece quando há
     # atualização disponível (ver _draw_update_btn).
     update_btn = tk.Button(bar, text="⬆ Atualizar", bg="#b7791f", fg="#ffffff",
@@ -2551,28 +2742,32 @@ def main():
     tabbar = tk.Frame(panel, bg=TAB_BG, highlightbackground=BORDER, highlightthickness=1)
     tabbar.pack(side="bottom", fill="x", padx=10, pady=(0, 8))
     tab_btns = {}
-    for name, label in (("🎯 Uma por uma", "🎯 Uma"), ("◆ Pedras", "◆ Pedras"),
+    # Abas de baixo: so estas cinco.
+    for name, label in (("🎯 Uma por uma", "🎯 Uma por uma"),
+                        ("◆ Pedras", "◆ Pedras"),
                         ("▦ Tablets", "▦ Tablets"),
                         ("🧩 Combinação", "🧩 Combo"),
-                        ("🏆 Melhores", "🏆 Top"),
-                        ("💰 Farm", "💰 Farm"),
-                        ("🔍 Detalhe", "🔍 Det."), ("⚙ Opções", "⚙")):
+                        ("💰 Farm", "💰 Farm")):
         b = tk.Button(tabbar, text=label, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground=ACCENT_LIGHT,
-                      font=(FONT, 8, "bold"), padx=1, pady=4)
+                      font=(FONT, 8, "bold"), padx=1, pady=5)
         b.pack(side="left", expand=True, fill="x", padx=2, pady=2)
         tab_btns[name] = b
 
     content = tk.Frame(panel, bg=BG, padx=10, pady=7)
     content.pack(fill="both", expand=True)
 
-    msg = tk.Label(content, text="Copie as pedras que você tem na sua bag",
+    # Topo (titulo + objetivos + modo + status): some na aba Farm/moedas,
+    # onde so interessa a calculadora.
+    top_frame = tk.Frame(content, bg=BG)
+    top_frame.pack(fill="x")
+    msg = tk.Label(top_frame, text="Copie as pedras que você tem na sua bag",
                    bg=BG, fg=CREAM, anchor="w", justify="left", wraplength=430,
                    font=(FONT, 11, "bold"))
     msg.pack(fill="x")
 
     # Todos os tipos de farm visiveis como chips, em duas fileiras.
-    objective_head = tk.Label(content, text="TIPO DE FARM / OBJETIVO", bg=BG, fg=GOLD,
+    objective_head = tk.Label(top_frame, text="TIPO DE FARM / OBJETIVO", bg=BG, fg=GOLD,
              anchor="w", font=(FONT, 9, "bold"))
     objective_head.pack(fill="x", pady=(6, 2))
     objective_var = tk.StringVar(value=state["objective"])
@@ -2580,7 +2775,7 @@ def main():
     chip_colors = {}
     for _i, (label, objective) in enumerate(OBJECTIVE_CHIPS):
         if _i % 5 == 0:
-            obj_row = tk.Frame(content, bg=BG)
+            obj_row = tk.Frame(top_frame, bg=BG)
             obj_row.pack(fill="x", pady=(0, 4))
         chip_colors[objective] = CHIP_COLORS[_i % len(CHIP_COLORS)]
         b = tk.Button(obj_row, text=label, relief="flat", cursor="hand2",
@@ -2600,7 +2795,7 @@ def main():
     draw_chips()
 
     # Modo de visualizacao: uma por uma ou 10 pedras.
-    mode_row = tk.Frame(content, bg=BG)
+    mode_row = tk.Frame(top_frame, bg=BG)
     mode_row.pack(fill="x", pady=(2, 0))
     mode_head = tk.Label(mode_row, text="MODO", bg=BG, fg=GOLD, font=(FONT, 9, "bold"), padx=2)
     mode_head.pack(side="left")
@@ -2619,9 +2814,9 @@ def main():
             _b.configure(bg=GOLD if _active else BTN,
                          fg="#14100a" if _active else GOLD)
 
-    counter = tk.Label(content, text=f"0/{SLOTS} pedras", bg=BG, fg=GOLD,
+    counter = tk.Label(top_frame, text=f"0/{SLOTS} pedras", bg=BG, fg=GOLD,
                        anchor="w", font=(FONT, 11, "bold"))
-    status = tk.Label(content, text="Ctrl+C numa pedra: ela entra já ordenada.",
+    status = tk.Label(top_frame, text="Ctrl+C numa pedra: ela entra já ordenada.",
                       bg=BG, fg=MUTED, anchor="w", justify="left", wraplength=430,
                       font=(FONT, 9))
     status.pack(fill="x", pady=(4, 1))
@@ -2695,6 +2890,12 @@ def main():
                             anchor="nw", justify="left", wraplength=410,
                             font=(FONT, 10))
     combo_result.pack(fill="x", pady=(10, 0))
+    best_btn = tk.Button(combo_frame, text="🏆 Melhores combinações",
+                         bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
+                         activebackground=BTN_ACTIVE,
+                         font=(FONT, 10, "bold"), padx=10, pady=5,
+                         command=lambda: show_tab("🏆 Melhores"))
+    best_btn.pack(fill="x", pady=(10, 0))
 
     # Aba Melhores: telinha de referencia com a combinacao meta de cada
     # objetivo (pedra ideal + 3 tablets), rolavel.
@@ -2805,6 +3006,23 @@ def main():
         moedas_canvas.yview_scroll(int(-event.delta / 120) or (-1 if event.delta > 0 else 1), "units")
     moedas_canvas.bind("<MouseWheel>", _moedas_wheel)
     currency_values_saved = settings.get("currency_values_divine") or {}
+    # Taxas automaticas: cache do poe.ninja se houver; senao reserva.
+    # Valor manual antigo so entra em moeda sem taxa conhecida.
+    currency_rates = settings.get("currency_rates_cache") or {}
+    if not isinstance(currency_rates, dict):
+        currency_rates = {}
+    currency_rate_values = dict(DEFAULT_CURRENCY_VALUES_DIVINE)
+    currency_rate_values.update({
+        k: parse_farm_number(v) for k, v in
+        (currency_rates.get("values") or {}).items()
+        if parse_farm_number(v)})
+    currency_rate_names = {
+        norm(k): parse_farm_number(v) for k, v in
+        (currency_rates.get("values_by_name") or {}).items()
+        if parse_farm_number(v)}
+    for _k, _v in currency_values_saved.items():
+        if _k not in currency_rate_values and parse_farm_number(_v):
+            currency_rate_values[_k] = parse_farm_number(_v)
     farm_currency_vars = {}
     farm_currency_rows = {}
     farm_currency_labels = {}
@@ -2831,7 +3049,9 @@ def main():
         row = tk.Frame(moedas_inner, bg=PANEL)
         row.pack(fill="x", pady=1)
         qty_var = tk.StringVar(value="")
-        default_value = "1" if key == "divine" else str(currency_values_saved.get(key, "") or "")
+        _rate = currency_value_divine(key, label, currency_rate_values,
+                                      currency_rate_names)
+        default_value = f"{_rate:g}" if _rate else ""
         value_var = tk.StringVar(value=default_value)
         name_lbl = tk.Label(row, text=label, bg=PANEL, fg=CREAM,
                             font=(FONT, 9), anchor="w")
@@ -2878,10 +3098,10 @@ def main():
     currency_search_var.trace_add("write", filter_currency_rows)
     rates_row = tk.Frame(farm_frame, bg=PANEL)
     rates_row.pack(fill="x", pady=(6, 2))
-    tk.Label(rates_row, text="1 Divine =", bg=PANEL, fg=GOLD,
+    tk.Label(rates_row, text="Taxas automáticas · 1 Divine =", bg=PANEL, fg=GOLD,
              font=(FONT, 9, "bold")).pack(side="left")
-    divine_chaos_var = tk.StringVar(value=str(settings.get("divine_in_chaos", "") or ""))
-    divine_exalted_var = tk.StringVar(value=str(settings.get("divine_in_exalted", "") or ""))
+    divine_chaos_var = tk.StringVar(value=f"{parse_farm_number(currency_rates.get('divine_in_chaos')) or parse_farm_number(settings.get('divine_in_chaos')) or DEFAULT_DIVINE_IN_CHAOS:g}")
+    divine_exalted_var = tk.StringVar(value=f"{parse_farm_number(currency_rates.get('divine_in_exalted')) or parse_farm_number(settings.get('divine_in_exalted')) or DEFAULT_DIVINE_IN_EXALTED:g}")
     tk.Entry(rates_row, textvariable=divine_chaos_var, width=6, bg=BTN,
              fg=CREAM, insertbackground=CREAM, relief="flat", justify="center",
              font=(FONT, 9, "bold")).pack(side="left", padx=2)
@@ -2892,31 +3112,95 @@ def main():
              font=(FONT, 9, "bold")).pack(side="left", padx=2)
     tk.Label(rates_row, text="Exalted", bg=PANEL, fg=MUTED,
              font=(FONT, 9)).pack(side="left")
+    rates_status = tk.Label(
+        farm_frame, bg=PANEL, fg=MUTED, anchor="w", justify="left",
+        wraplength=420, font=(FONT, 8),
+        text=("Taxas do poe.ninja salvas; atualiza sozinho de hora em hora."
+              if currency_rates.get("values") else
+              "Conversão automática com taxas de reserva; atualiza do "
+              "poe.ninja de hora em hora."))
+    rates_status.pack(fill="x", pady=(0, 2))
     def draw_currency_total(*_args):
-        """Total convertido embaixo nas tres unidades: Divine/Chaos/Exalted."""
+        """Soma e converte automatico: total Divine/Chaos/Exalted."""
         total_div = 0.0
         sem_valor = 0
-        for qty_var, value_var in farm_currency_vars.values():
+        counts = {"divine": 0.0, "chaos": 0.0, "exalted": 0.0}
+        for key, (qty_var, value_var) in farm_currency_vars.items():
             qty = parse_farm_number(qty_var.get())
             if not qty:
                 continue
-            value = parse_farm_number(value_var.get())
+            if key in counts:
+                counts[key] += qty
+            label = CURRENCY_LABELS.get(key) or farm_currency_labels.get(key)
+            value = (parse_farm_number(value_var.get())
+                     or currency_value_divine(key, label,
+                                              currency_rate_values,
+                                              currency_rate_names))
             if value:
                 total_div += qty * value
             else:
                 sem_valor += 1
-        chaos_rate = parse_farm_number(divine_chaos_var.get())
-        exalted_rate = parse_farm_number(divine_exalted_var.get())
-        chaos = f"{total_div * chaos_rate:g} Chaos" if chaos_rate else "? Chaos"
-        exalted = (f"{total_div * exalted_rate:g} Exalted"
-                   if exalted_rate else "? Exalted")
-        extra = " · moeda sem valor fora" if sem_valor else ""
-        total_lbl.configure(
-            text=f"Total: {total_div:g} Divine · {chaos} · {exalted}{extra}")
+        chaos_rate = (parse_farm_number(divine_chaos_var.get())
+                      or DEFAULT_DIVINE_IN_CHAOS)
+        exalted_rate = (parse_farm_number(divine_exalted_var.get())
+                        or DEFAULT_DIVINE_IN_EXALTED)
+        extra = " · moeda sem taxa fora" if sem_valor else ""
+        total_lbl.configure(text=(
+            f"Total: {total_div:.2f} Divine · "
+            f"{total_div * chaos_rate:.1f} Chaos · "
+            f"{total_div * exalted_rate:.0f} Exalted{extra}\n"
+            f"Copiado: {counts['divine']:g} Divine · "
+            f"{counts['chaos']:g} Chaos · {counts['exalted']:g} Exalted"))
 
     divine_chaos_var.trace_add("write", draw_currency_total)
     divine_exalted_var.trace_add("write", draw_currency_total)
     draw_currency_total()
+
+    def apply_currency_rates(rates):
+        """Taxas novas do poe.ninja: soma/converte tudo de novo."""
+        if not rates or not rates.get("values"):
+            rates_status.configure(
+                text="Sem rede para taxas novas: usando reserva/cache.")
+            return
+        currency_rates.clear(); currency_rates.update(rates)
+        currency_rate_values.update({
+            k: parse_farm_number(v) for k, v in rates["values"].items()
+            if parse_farm_number(v)})
+        currency_rate_names.update({
+            norm(k): parse_farm_number(v)
+            for k, v in (rates.get("values_by_name") or {}).items()
+            if parse_farm_number(v)})
+        for key, (_qty_var, value_var) in farm_currency_vars.items():
+            label = CURRENCY_LABELS.get(key) or farm_currency_labels.get(key)
+            value = currency_value_divine(key, label, currency_rate_values,
+                                          currency_rate_names)
+            if value:
+                value_var.set(f"{value:g}")
+        divine_chaos_var.set(f"{rates['divine_in_chaos']:g}")
+        divine_exalted_var.set(f"{rates['divine_in_exalted']:g}")
+        rates_status.configure(text=(
+            f"Taxas automáticas do poe.ninja · {rates.get('league') or 'liga atual'}"
+            f" · 1 Divine = {rates['divine_in_chaos']:.1f} Chaos = "
+            f"{rates['divine_in_exalted']:.0f} Exalted."))
+        save_farm_currency_settings()
+        draw_currency_total()
+
+    def refresh_currency_rates():
+        """Busca taxas em segundo plano, no maximo de hora em hora."""
+        if os.environ.get("MESTRE_DEMO"):
+            return
+        if not currency_rates_stale(currency_rates):
+            root.after(60 * 60 * 1000, refresh_currency_rates)
+            return
+        def _work():
+            try:
+                rates = fetch_currency_rates()
+            except Exception:
+                rates = None
+            root.after(0, lambda: apply_currency_rates(rates))
+        import threading
+        threading.Thread(target=_work, daemon=True).start()
+        root.after(60 * 60 * 1000, refresh_currency_rates)
 
     loot_row = tk.Frame(farm_frame, bg=PANEL)
     loot_row.pack(fill="x", pady=2)
@@ -2933,17 +3217,17 @@ def main():
              insertbackground=CREAM, relief="flat", justify="center",
              font=(FONT, 9, "bold")).pack(side="left", padx=3)
     farm_action_row = tk.Frame(farm_frame, bg=PANEL)
-    farm_action_row.pack(fill="x", pady=(4, 2))
+    farm_action_row.pack(fill="x", pady=(12, 6))
     farm_register_btn = tk.Button(farm_action_row, text="✔ Registrar mapa",
                                   relief="flat", cursor="hand2", bg=GOLD,
                                   fg="#14100a", activebackground=BTN_ACTIVE,
                                   activeforeground="#ffffff",
-                                  font=(FONT, 11, "bold"), padx=10, pady=6)
+                                  font=(FONT, 13, "bold"), padx=14, pady=10)
     farm_register_btn.pack(side="left", expand=True, fill="x", padx=2)
     farm_undo_btn = tk.Button(farm_action_row, text="↩ Apagar último",
                               relief="flat", cursor="hand2", bg=BTN, fg=GOLD,
                               activebackground=BTN_ACTIVE,
-                              font=(FONT, 9, "bold"), padx=8, pady=6)
+                              font=(FONT, 10, "bold"), padx=10, pady=10)
     farm_undo_btn.pack(side="left", padx=2)
 
     medias_frame = tk.Frame(farm_frame, bg=PANEL)
@@ -2969,9 +3253,16 @@ def main():
     farm_stats_text.configure(state="disabled")
 
     def farm_currency_values():
-        return {key: parse_farm_number(vars_[1].get())
-                for key, vars_ in farm_currency_vars.items()
-                if parse_farm_number(vars_[1].get())}
+        values = dict(currency_rate_values)
+        for key, vars_ in farm_currency_vars.items():
+            label = CURRENCY_LABELS.get(key) or farm_currency_labels.get(key)
+            value = (parse_farm_number(vars_[1].get())
+                     or currency_value_divine(key, label,
+                                              currency_rate_values,
+                                              currency_rate_names))
+            if value:
+                values[key] = value
+        return values
 
     def save_farm_currency_settings():
         settings.pop("farm_currencies", None)
@@ -2981,6 +3272,8 @@ def main():
         settings["farm_currency_labels"] = dict(farm_currency_labels)
         settings["divine_in_chaos"] = divine_chaos_var.get()
         settings["divine_in_exalted"] = divine_exalted_var.get()
+        if currency_rates.get("values"):
+            settings["currency_rates_cache"] = currency_rates
         save_settings(settings)
 
     def draw_farm_stats():
@@ -3128,7 +3421,7 @@ def main():
         made = []
         for idx in range(SLOTS):
             cell = tk.Frame(parent, bg=BG, width=84, cursor="hand2")
-            cell.grid(row=idx // 5, column=idx % 5, padx=1, pady=1, sticky="n")
+            cell.grid(row=idx // 5, column=idx % 5, padx=1, pady=1, sticky="nsew")
             ball = tk.Canvas(cell, width=56, height=56, bg=BG,
                              highlightthickness=0)
             ball.pack()
@@ -3142,6 +3435,8 @@ def main():
                          "name": name_lbl, "capture_index": None})
         return made
 
+    for _col in range(5):
+        stones_frame.columnconfigure(_col, weight=1)
     rows = make_balls(stones_frame)
     tablet_rows = make_rows(tablets_frame)
 
@@ -3846,6 +4141,24 @@ def main():
             show_tab("◆ Pedras")
             refresh("Modo 10 pedras: ordenadas, melhor primeiro.")
 
+    def _panel_resized(event):
+        """Janela maior: textos e areas crescem junto, organizado."""
+        if event.widget is not panel or event.width < 300:
+            return
+        wrap = max(410, event.width - 50)
+        for widget in (msg, status, single_legend, single_next,
+                       combo_intro, combo_result, total_lbl, rates_status):
+            try:
+                widget.configure(wraplength=wrap)
+            except Exception:
+                pass
+        side_wrap = max(270, event.width - 190)
+        for widget in (single_name, single_headline, single_direction):
+            widget.configure(wraplength=side_wrap)
+        single_gauge.configure(width=max(410, event.width - 70))
+        draw_single()
+    panel.bind("<Configure>", _panel_resized)
+
     def show_tab(name):
         state["tab"] = name
         for n, b in tab_btns.items():
@@ -3855,6 +4168,11 @@ def main():
             frame.pack_forget()
         stones_head.pack_forget()
         tablets_head.pack_forget()
+        # Na aba moedas/farm, sem titulos de cima (farm/objetivos/modo):
+        # a calculadora ganha a tela inteira. Nas outras abas, volta.
+        top_frame.pack_forget()
+        if name != "💰 Farm":
+            top_frame.pack(fill="x", before=clear_row)
         if name == "🎯 Uma por uma":
             single_frame.pack(fill="x", pady=(6, 0), before=clear_row)
             draw_single()
@@ -3937,7 +4255,7 @@ def main():
     def toggle_panel(open_it=None):
         state["panel_open"] = (not state["panel_open"]) if open_it is None else open_it
         if state["panel_open"]:
-            panel.geometry(f"+{root.winfo_x() + 72}+{root.winfo_y()}")
+            panel.geometry("+12+12" if panel_max["on"] else f"+{root.winfo_x() + 72}+{root.winfo_y()}")
             panel.deiconify()
             panel.lift()
             panel.attributes("-topmost", True)
@@ -3957,7 +4275,7 @@ def main():
                           f"+{root.winfo_y() + e.y_root - drag['y']}")
             drag["x"], drag["y"] = e.x_root, e.y_root
             if state["panel_open"]:
-                panel.geometry(f"+{root.winfo_x() + 72}+{root.winfo_y()}")
+                panel.geometry("+12+12" if panel_max["on"] else f"+{root.winfo_x() + 72}+{root.winfo_y()}")
 
     def icon_release(e):
         if not drag["moved"]:
@@ -4154,7 +4472,7 @@ def main():
     def apply_language():
         lang = state["language"]
         for name, b in tab_btns.items():
-            label = {"🎯 Uma por uma": "🎯 Uma", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙", "💰 Farm": "💰 Farm", "🏆 Melhores": "🏆 Top", "🔍 Detalhe": "🔍 Det."}.get(name, name)
+            label = {"🎯 Uma por uma": "🎯 Uma por uma", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙", "💰 Farm": "💰 Farm", "🏆 Melhores": "🏆 Top", "🔍 Detalhe": "🔍 Det."}.get(name, name)
             b.configure(text=T(label))
         chips = OBJECTIVE_CHIPS_EN if lang == "en" else OBJECTIVE_CHIPS
         for label, objective in chips:
@@ -4293,28 +4611,26 @@ def main():
                                 currencies={"divine": 1, "exalted": 36, "chaos": 110, "regal": 8},
                                 loot_divine=0.8, cost_divine=0.2),
             ]
-            for _txt in (
+            for _name, _qty in (
+                    ("Divine Orb", 1), ("Exalted Orb", 10),
+                    ("Greater Orb of Augmentation", 3), ("Chaos Orb", 3),
+                    ("Regal Orb", 6), ("Perfect Orb of Transmutation", 1),
+                    ("Orb of Annulment", 1), ("Orb of Transmutation", 1),
+                    ("Greater Orb of Transmutation", 2),
+                    ("Orb of Alchemy", 2)):
+                register_currency(
                     "Item Class: Stackable Currency\nRarity: Currency\n"
-                    "Divine Orb\n--------\nStack Size: 2/10\n",
-                    "Item Class: Stackable Currency\nRarity: Currency\n"
-                    "Exalted Orb\n--------\nStack Size: 18/20\n",
-                    "Item Class: Stackable Currency\nRarity: Currency\n"
-                    "Chaos Orb\n--------\nStack Size: 65/20\n",
-                    "Classe do Item: Moeda Empilhavel\nRaridade: Moeda\n"
-                    "Orbe do Caos Perfeito\n--------\n"
-                    "Tamanho da pilha: 3/20\n"):
-                register_currency(_txt)
-            for _key, _val in (("exalted", "0.04"), ("chaos", "0.01")):
-                farm_currency_vars[_key][1].set(_val)
+                    f"{_name}\n--------\nStack Size: {_qty}/20\n")
             if os.environ.get("MESTRE_DEMO_FARM_SEARCH"):
                 currency_search_var.set(os.environ["MESTRE_DEMO_FARM_SEARCH"])
-            divine_chaos_var.set("100"); divine_exalted_var.set("25")
             farm_loot_var.set("0.6"); farm_cost_var.set("0.2")
             state["timer_elapsed"] = 16 * 60 + 42
             draw_timer()
             show_tab("💰 Farm")
             if os.environ.get("MESTRE_DEMO_FARM_MEDIAS"):
                 show_farm_view("medias")
+        if os.environ.get("MESTRE_DEMO_MAXIMIZE"):
+            toggle_maximize()
         if os.environ.get("MESTRE_DEMO_POPUP"):
             toggle_panel(False)
             root.update_idletasks()
@@ -4332,9 +4648,10 @@ def main():
                 show_popup(demo_raws[0], "waystone")
         else:
             toggle_panel(True)
-            panel.geometry("+112+40")
+            panel.geometry("+12+12" if panel_max["on"] else "+112+40")
 
     poll_clipboard()
+    root.after(1200, refresh_currency_rates)
     if not os.environ.get("MESTRE_DEMO"):
         root.after(2500, check_updates)
         def _periodic_update_check():

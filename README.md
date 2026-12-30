@@ -7,7 +7,7 @@ primeiro conforme o seu objetivo de farm.
 > **Segurança da conta:** o programa **não lê a memória do jogo, não modifica
 > o cliente e não automatiza o personagem**. Ele só lê a área de
 > transferência quando você copia um item com **Ctrl+C** no jogo (captura
-> pausável nas Opções) e consulta o GitHub para verificar atualizações.
+> pausável nas Opções) e consulta o GitHub para verificar atualizações e o poe.ninja para as taxas das moedas.
 
 ## Como usar
 
@@ -44,23 +44,32 @@ primeiro conforme o seu objetivo de farm.
    use o **cronômetro do mapa** (ou minutos manuais), informe loot vendido
    e custo em Divine e clique **Registrar mapa**. Em **📊 Médias** ela
    mostra lucro por hora/mapa, médias por período (tudo, última hora, hoje,
-   últimos 10 mapas) e a **conversão das moedas**: total equivalente em
-   **Divine, Chaos e Exalted**, com o total convertido embaixo nas três unidades
-   (Divine, Chaos e Exalted) e cotação 1 Divine = X Chaos / Y Exalted.
-7. Na aba **🏆 Melhores** (embaixo) fica a telinha com as **melhores
-   combinações de farm por objetivo** (pedra ideal + 3 tablets meta:
-   Moedas, Ritual/únicos, Fenda, Abismo, Delírio, XP etc.), com o
-   objetivo dos chips primeiro. Na aba **🧩 Combinação** (embaixo), o botão **Gerar melhor
+   últimos 10 mapas) e a **conversão automática das moedas**: ele soma
+   quantos Divine, Chaos e Exalted você copiou e converte tudo pelas
+   **taxas atuais do poe.ninja** (busca ao abrir e de hora em hora, com
+   cache e taxas de reserva offline), mostrando o total embaixo nas três
+   unidades — sem precisar digitar cotação. Na aba Farm os títulos de
+   cima (objetivos/modo) somem para a calculadora ganhar a tela, e o
+   botão **Registrar mapa** é maior, com respiro.
+7. As abas de baixo são só **🎯 Uma por uma, ◆ Pedras, ▦ Tablets,
+   🧩 Combo e 💰 Farm**. Na aba **🧩 Combo**, o botão **🏆 Melhores
+   combinações** abre a telinha com as combinações meta por objetivo
+   (pedra ideal + 3 tablets: Moedas, Ritual/únicos, Fenda, Abismo,
+   Delírio, XP etc.), com o objetivo dos chips primeiro, e o botão
+   **Gerar melhor
    combinação** monta a melhor pedra + tablets entre as copiadas para o
    objetivo escolhido, com as **tablets meta mais usadas pela
    comunidade** para esse objetivo. Se a pedra estiver abaixo de
    50, ele avisa **pedra fraca**, mostra o que falta e manda trocar/
-   rerrolar antes de gastar tablet boa. Em **⚙ Opções** dá para trocar
+   rerrolar antes de gastar tablet boa. No botão **⚙** do topo
+   (Opções) dá para trocar
    o **idioma Português/English (PT/EN)**, salvo entre aberturas.
 8. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
    melhores e indica **em qual pedra cada tablet combina**.
 9. Passe o mouse numa pedra para ver os parâmetros; clique para motivos
    e cuidados. **Limpar / recomeçar** zera para a próxima leva.
+10. O botão **⛶** no topo **maximiza a janela** (clica de novo para
+    restaurar); o conteúdo cresce e se adapta organizado à tela maior.
 
 ## Atualizações
 

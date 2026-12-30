@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.28.0"
+assert APP_VERSION == "1.29.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -852,3 +852,67 @@ assert 'text="valor Div"' not in _src
 assert "draw_currency_total" in _src and "set_total_unit" not in _src
 assert 'text="Total: 0 Divine · 0 Chaos · 0 Exalted"' in _src
 print("TOTAL UNIDADE ESCOLHIDA OK")
+
+
+# --- v1.29: taxas automaticas, topo limpo no Farm, 5 abas, maximizar ---
+from mestre_farm_overlay import (parse_poe_ninja_currency_rates,
+    fetch_currency_rates, currency_rates_stale, currency_value_divine,
+    DEFAULT_CURRENCY_VALUES_DIVINE)
+# reserva ja converte as moedas da foto do Rafael sem digitar taxa
+_foto = {"greater_augmentation": 3, "chaos": 3, "regal": 6,
+         "perfect_transmutation": 1, "annulment": 1, "transmutation": 1,
+         "greater_transmutation": 2, "alchemy": 2}
+_entry_foto = make_farm_entry(OBJECTIVES[0], minutes=10, currencies=_foto)
+_st_foto = farm_stats([_entry_foto], "Por hora (tudo)")
+assert 0.79 < _st_foto["converted_divine"] < 0.82, _st_foto
+assert 11 < _st_foto["equivalent_chaos"] < 12, _st_foto
+assert 295 < _st_foto["equivalent_exalted"] < 315, _st_foto
+# poe.ninja: base divine e base exalted dao a mesma conta
+_payload_div = {"core": {"primary": "divine",
+                         "rates": {"chaos": 14.42, "exalted": 376.9}},
+                "items": [{"id": "chaos", "name": "Chaos Orb"},
+                          {"id": "annul", "name": "Orb of Annulment"}],
+                "lines": [{"id": "chaos", "primaryValue": 0.0694},
+                          {"id": "annul", "primaryValue": 0.529}]}
+_rates = parse_poe_ninja_currency_rates([_payload_div], league="Teste")
+assert abs(_rates["values"]["chaos"] - 0.0694) < 1e-9
+assert abs(_rates["values"]["annulment"] - 0.529) < 1e-9
+assert abs(_rates["divine_in_chaos"] - 14.42) < 0.01
+assert abs(_rates["divine_in_exalted"] - 376.9) < 0.1
+_payload_ex = {"core": {"primary": "exalted",
+                        "rates": {"divine": 0.00265, "chaos": 0.0382}},
+               "items": [{"id": "chaos", "name": "Chaos Orb"}],
+               "lines": [{"id": "chaos", "primaryValue": 26.2}]}
+_rates_ex = parse_poe_ninja_currency_rates([_payload_ex])
+assert abs(_rates_ex["values"]["chaos"] - 0.06943) < 0.001
+assert abs(_rates_ex["divine_in_exalted"] - 377.4) < 1
+assert currency_value_divine("chaos") == DEFAULT_CURRENCY_VALUES_DIVINE["chaos"]
+assert currency_rates_stale(None) and currency_rates_stale({})
+assert not currency_rates_stale(_rates)
+# fetch com fonte falsa: liga vigente + tipos, sem rede
+_calls = []
+def _fake_fetch(url):
+    _calls.append(url)
+    if url.endswith("/leagues"):
+        return [{"id": "Conquerors of Wraeclast", "name": "Conquerors"}]
+    return _payload_div
+_fetched = fetch_currency_rates(fetch_json=_fake_fetch)
+assert _fetched["league"] == "Conquerors of Wraeclast"
+assert any("type=Currency" in u for u in _calls)
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "Taxas automáticas" in _src and "refresh_currency_rates" in _src
+assert "Copiado:" in _src and "divine_in_chaos" in _src
+# topo some na aba Farm e volta nas outras
+assert 'if name != "💰 Farm":' in _src and "top_frame.pack_forget()" in _src
+# abas de baixo: so Uma por uma, Pedras, Tablets, Combo, Farm
+assert '("🎯 Uma por uma", "🎯 Uma por uma")' in _src
+assert '("🏆 Melhores", "🏆 Top")' not in _src
+assert '("🔍 Detalhe", "🔍 Det.")' not in _src
+assert '("⚙ Opções", "⚙")' not in _src
+# Registrar mapa maior, com respiro
+assert 'farm_action_row.pack(fill="x", pady=(12, 6))' in _src
+assert 'font=(FONT, 13, "bold"), padx=14, pady=10' in _src
+# maximizar/restaurar adaptando o conteudo
+assert "toggle_maximize" in _src and "_panel_resized" in _src
+assert "winfo_screenwidth" in _src and "maximize_btn" in _src
+print("TAXAS AUTOMATICAS + FARM LIMPO + MAXIMIZAR v1.29 OK")

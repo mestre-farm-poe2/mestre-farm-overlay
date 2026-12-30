@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.28 - Path of Exile 2
+MESTRE FARM OVERLAY v1.29 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -30,23 +30,31 @@ COMO USAR
   vez por mapa, Ctrl+C repetido nela nao soma de novo. Campo de pesquisa acha uma moeda especifica. Sem caixinha para
   marcar: ele identifica a moeda e vai somando. Cronometro do mapa ou
   minutos, loot vendido e custo,
-  Registrar mapa. Em Medias: lucro por hora/mapa, medias por periodo e
-  total convertido embaixo nas tres unidades (Divine, Chaos e
-  Exalted), sem valor por linha.
-- Aba Melhores (embaixo): telinha com as melhores combinacoes de farm por
-  objetivo (pedra ideal + 3 tablets meta), objetivo dos chips primeiro.
-- Aba Combinacao (embaixo): botao "Gerar melhor combinacao" monta a melhor
+  Registrar mapa (botao maior, com respiro). A conversao e automatica:
+  soma quantos Divine, Chaos e Exalted voce copiou e converte tudo
+  pelas taxas atuais do poe.ninja (busca ao abrir e de hora em hora,
+  com cache e reserva offline), total embaixo nas tres unidades, sem
+  digitar cotacao e sem valor por linha. Na aba Farm os titulos de
+  cima (objetivos/modo) somem. Em Medias: lucro por hora/mapa e medias
+  por periodo.
+- Abas de baixo: so Uma por uma, Pedras, Tablets, Combo e Farm.
+- Na aba Combo, botao "Melhores combinacoes": telinha com as combinacoes
+  meta de farm por objetivo (pedra ideal + 3 tablets meta), objetivo
+  dos chips primeiro.
+- Aba Combo: botao "Gerar melhor combinacao" monta a melhor
   pedra + tablets entre as copiadas para o objetivo escolhido,
   com as tablets meta mais usadas pela comunidade para esse objetivo.
   Pedra abaixo de 50: avisa PEDRA FRACA, mostra o que falta e manda
   trocar/rerrolar antes de gastar tablet boa.
-- Idioma: em Opcoes, botoes Portugues / English (PT/EN), salvo entre aberturas.
+- Idioma: no botao de engrenagem do topo (Opcoes), botoes Portugues / English (PT/EN), salvo entre aberturas.
 - Ctrl+C nas tablets: ele ordena as melhores e indica em qual pedra cada uma vai.
 - Mouse sobre a pedra: parametros. Clique: motivos e cuidados.
 - Pedra/tablet repetida e ignorada com aviso de duplicada.
 - Ao completar 10 pedras, ele pergunta se quer remover as com nota abaixo
   de 50 para liberar espacos e inserir novas.
 - Limpar / recomecar: zera para a proxima leva (pode recopiar as mesmas pedras).
+- Maximizar: botao quadrado no topo cresce a janela e o conteudo se
+  adapta organizado; clicar de novo restaura o tamanho.
 - Fechar: botao X no canto da telinha ou clique direito no icone -> Sair.
 
 ATUALIZACOES
@@ -62,4 +70,4 @@ ATUALIZACOES
 SEGURANCA
 - Nao le memoria do jogo, nao modifica o cliente e nao automatiza o personagem.
 - So le a area de transferencia quando voce copia pedra/tablet com Ctrl+C
-  (pausavel em Opcoes) e consulta o GitHub para atualizacoes.
+  (pausavel em Opcoes) e consulta o GitHub para atualizacoes e o poe.ninja para taxas.
