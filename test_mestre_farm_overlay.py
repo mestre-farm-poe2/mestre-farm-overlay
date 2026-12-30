@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.25.0"
+assert APP_VERSION == "1.26.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -747,7 +747,51 @@ assert "Moedas farmadas" in _ftext and "equivale a 570 Chaos" in _ftext
 assert "Lucro total convertido" in _ftext and "Divine/hora" in _ftext
 _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert '"💰 Farm"' in _src and "Moedas lucro" in _src
-assert "Marque uma ou várias moedas" in _src
+assert "Ctrl+C numa moeda soma a pilha" in _src
 assert "Registrar mapa" in _src and "Iniciar mapa" in _src
 assert "farm_currencies" in _src and "currency_values_divine" in _src
 print("CALCULADORA FARM v1.25 OK")
+
+
+# --- v1.26: Ctrl+C em moedas soma pilha / principais primeiro / pesquisa ---
+from mestre_farm_overlay import parse_currency_text, is_currency_text
+assert CURRENCY_KEYS[:7] == ["divine", "exalted", "greater_exalted",
+    "perfect_exalted", "chaos", "greater_chaos", "perfect_chaos"], CURRENCY_KEYS[:7]
+_c = parse_currency_text("Item Class: Stackable Currency\nRarity: Currency\n"
+    "Divine Orb\n--------\nStack Size: 3/10\n")
+assert _c["key"] == "divine" and _c["quantity"] == 3, _c
+_c = parse_currency_text("Classe do Item: Moeda Empilhável\nRaridade: Moeda\n"
+    "Orbe do Caos Perfeito\n--------\nTamanho da pilha: 5/20\n")
+assert _c["key"] == "perfect_chaos" and _c["quantity"] == 5, _c
+_c = parse_currency_text("Classe do Item: Moeda\nRaridade: Moeda\n"
+    "Orbe Exaltado Maior\n--------\nTamanho da pilha: 7/20\n")
+assert _c["key"] == "greater_exalted" and _c["quantity"] == 7, _c
+_c = parse_currency_text("Item Class: Stackable Currency\nRarity: Currency\n"
+    "Greater Chaos Orb\n--------\nStack Size: 12/20\n")
+assert _c["key"] == "greater_chaos" and _c["quantity"] == 12, _c
+# todo item-moeda: essencia, osso do Abismo e omen entram como moeda nova
+for _name, _qty in (("Perfect Essence of Battle", 2),
+                    ("Preserved Collarbone", 4),
+                    ("Omen of Whittling", 1)):
+    _c = parse_currency_text("Item Class: Stackable Currency\nRarity: Currency\n"
+        f"{_name}\n--------\nStack Size: {_qty}/10\n")
+    assert _c and _c["dynamic"] and _c["quantity"] == _qty, (_name, _c)
+assert parse_currency_text("texto qualquer solto") is None
+assert not is_currency_text("Item Class: Waystones\nRarity: Rare\n"
+    "Rota\nWaystone (Tier 15)\n--------\nRevives Available: 0\n")
+# moeda dinamica entra no registro e nas medias com o nome copiado
+_dyn = parse_currency_text("Item Class: Stackable Currency\nRarity: Currency\n"
+    "Preserved Collarbone\n--------\nStack Size: 4/10\n")
+_entry = make_farm_entry(OBJECTIVES[8], minutes=10,
+    currencies={_dyn["key"]: 4, "perfect_chaos": 5},
+    currency_labels={_dyn["key"]: _dyn["label"]})
+assert _entry["currencies"][_dyn["key"]] == 4
+assert _entry["currency_labels"][_dyn["key"]] == "Preserved Collarbone"
+_dst = farm_stats([_entry], "Por hora (tudo)")
+assert _dst["currencies"][_dyn["key"]]["label"] == "Preserved Collarbone"
+assert _dst["currencies"]["perfect_chaos"]["total"] == 5
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "register_currency" in _src and "is_currency_text(raw)" in _src
+assert "currency_search_var" in _src and "filter_currency_rows" in _src
+assert "pesquisar moeda" in _src and "MOEDA SOMADA" in _src
+print("MOEDAS CTRL+C v1.26 OK")

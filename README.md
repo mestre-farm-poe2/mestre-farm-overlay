@@ -34,8 +34,12 @@ primeiro conforme o seu objetivo de farm.
    Cores da nota: **vermelho** abaixo de 50, **amarelo** de 50 a 59,
    **intermediária** de 60 a 69 e **verde** de 70 para cima.
 6. Na aba **💰 Farm** fica a **calculadora de farm no mapa**: a primeira
-   tela é **Moedas lucro**, com todas as moedas do jogo — marque **uma ou
-   várias** para acompanhar, digite a **quantidade farmada** de cada uma,
+   tela é **Moedas lucro**, com as moedas principais primeiro (Divine,
+   Exalted e Chaos, incluindo maior/perfeito) e todas as outras. **Ctrl+C
+   numa moeda soma a pilha** na calculadora — todo item-moeda conta
+   (essência, omen, runa, osso do Abismo...); recopiar a mesma pilha soma
+   de novo. Use o campo **🔎 pesquisar moeda** para achar uma específica,
+   marque **uma ou várias** para acompanhar e confira a quantidade,
    use o **cronômetro do mapa** (ou minutos manuais), informe loot vendido
    e custo em Divine e clique **Registrar mapa**. Em **📊 Médias** ela
    mostra lucro por hora/mapa, médias por período (tudo, última hora, hoje,

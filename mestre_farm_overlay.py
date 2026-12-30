@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.25 - Path of Exile 2
+Mestre Farm Overlay v1.26 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -49,23 +49,24 @@ PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 # Moedas do PoE2 para a calculadora: a pessoa marca uma ou varias para
 # acompanhar; quantidade farmada de cada uma entra no registro do mapa.
 CURRENCY_TYPES = [
-    ("divine", "Divine Orb"), ("exalted", "Exalted Orb"),
-    ("chaos", "Chaos Orb"), ("mirror", "Mirror of Kalandra"),
+    # Moedas principais primeiro: Divine, Exalted e Chaos (com niveis).
+    ("divine", "Divine Orb"),
+    ("exalted", "Exalted Orb"), ("greater_exalted", "Greater Exalted Orb"),
+    ("perfect_exalted", "Perfect Exalted Orb"),
+    ("chaos", "Chaos Orb"), ("greater_chaos", "Greater Chaos Orb"),
+    ("perfect_chaos", "Perfect Chaos Orb"),
+    ("mirror", "Mirror of Kalandra"),
     ("annulment", "Orb of Annulment"), ("fracturing", "Fracturing Orb"),
-    ("vaal", "Vaal Orb"), ("regal", "Regal Orb"),
+    ("vaal", "Vaal Orb"),
+    ("regal", "Regal Orb"), ("greater_regal", "Greater Regal Orb"),
+    ("perfect_regal", "Perfect Regal Orb"),
     ("alchemy", "Orb of Alchemy"), ("chance", "Orb of Chance"),
     ("transmutation", "Orb of Transmutation"),
-    ("augmentation", "Orb of Augmentation"),
     ("greater_transmutation", "Greater Orb of Transmutation"),
     ("perfect_transmutation", "Perfect Orb of Transmutation"),
+    ("augmentation", "Orb of Augmentation"),
     ("greater_augmentation", "Greater Orb of Augmentation"),
     ("perfect_augmentation", "Perfect Orb of Augmentation"),
-    ("greater_regal", "Greater Regal Orb"),
-    ("perfect_regal", "Perfect Regal Orb"),
-    ("greater_exalted", "Greater Exalted Orb"),
-    ("perfect_exalted", "Perfect Exalted Orb"),
-    ("greater_chaos", "Greater Chaos Orb"),
-    ("perfect_chaos", "Perfect Chaos Orb"),
     ("lesser_jewellers", "Lesser Jeweller's Orb"),
     ("greater_jewellers", "Greater Jeweller's Orb"),
     ("perfect_jewellers", "Perfect Jeweller's Orb"),
@@ -81,6 +82,14 @@ CURRENCY_TYPES = [
     ("artificers_shard", "Artificer's Shard"),
     ("simulacrum_splinter", "Simulacrum Splinter"),
     ("breach_splinter", "Breach Splinter"),
+    ("hiveblood", "Hiveblood"), ("wombgift", "Wombgift"),
+    ("verisium", "Verisium"),
+    ("astragali", "Astragali"), ("scrap_metal", "Scrap Metal"),
+    ("burial_medallion", "Burial Medallion"),
+    ("exotic_coinage", "Exotic Coinage"),
+    ("broken_circle_artifact", "Broken Circle Artifact"),
+    ("black_scythe_artifact", "Black Scythe Artifact"),
+    ("order_artifact", "Order Artifact"), ("sun_artifact", "Sun Artifact"),
     ("ritual_tribute", "Tributo do Ritual"),
     ("gold", "Ouro (Gold)"),
 ]
@@ -89,7 +98,7 @@ CURRENCY_LABELS = dict(CURRENCY_TYPES)
 DEFAULT_TRACKED_CURRENCIES = ["divine", "exalted", "chaos"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.25.0"
+APP_VERSION = "1.26.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -659,6 +668,163 @@ def is_tablet_text(raw):
         re.search(r"(?m)^(tablet|tabua|ritual tablet|.* tablet|tabua .*)$", n))
     has_uses = first_number(USES_PATTERNS, n) is not None
     return has_header and has_uses
+
+
+
+# Aliases PT/EN das moedas: nome copiado no jogo -> chave do catalogo.
+# Niveis: menor/maior/perfeito (lesser/greater/perfect) em qualquer ordem.
+_CURRENCY_ALIASES = {
+    "divine": ["divine orb", "orbe divino", "divino"],
+    "exalted": ["exalted orb", "orbe exaltado", "exaltado"],
+    "greater_exalted": ["greater exalted orb", "orbe exaltado maior",
+                        "orbe maior exaltado", "maior orbe exaltado"],
+    "perfect_exalted": ["perfect exalted orb", "orbe exaltado perfeito",
+                        "orbe perfeito exaltado", "perfeito orbe exaltado"],
+    "chaos": ["chaos orb", "orbe do caos", "orbe de caos"],
+    "greater_chaos": ["greater chaos orb", "orbe do caos maior",
+                      "orbe maior do caos", "maior orbe do caos"],
+    "perfect_chaos": ["perfect chaos orb", "orbe do caos perfeito",
+                      "orbe perfeito do caos", "perfeito orbe do caos"],
+    "mirror": ["mirror of kalandra", "espelho de kalandra"],
+    "annulment": ["orb of annulment", "orbe de anulacao", "orbe da anulacao"],
+    "fracturing": ["fracturing orb", "orbe de fratura", "orbe fraturante"],
+    "vaal": ["vaal orb", "orbe vaal"],
+    "regal": ["regal orb", "orbe real", "orbe regio"],
+    "greater_regal": ["greater regal orb", "orbe real maior", "orbe regio maior"],
+    "perfect_regal": ["perfect regal orb", "orbe real perfeito", "orbe regio perfeito"],
+    "alchemy": ["orb of alchemy", "orbe de alquimia", "orbe da alquimia"],
+    "chance": ["orb of chance", "orbe da chance", "orbe de chance"],
+    "transmutation": ["orb of transmutation", "orbe de transmutacao"],
+    "greater_transmutation": ["greater orb of transmutation",
+                              "orbe maior de transmutacao", "orbe de transmutacao maior"],
+    "perfect_transmutation": ["perfect orb of transmutation",
+                              "orbe perfeito de transmutacao", "orbe de transmutacao perfeito"],
+    "augmentation": ["orb of augmentation", "orbe de aumento", "orbe de augmentacao"],
+    "greater_augmentation": ["greater orb of augmentation",
+                             "orbe maior de aumento", "orbe de aumento maior"],
+    "perfect_augmentation": ["perfect orb of augmentation",
+                             "orbe perfeito de aumento", "orbe de aumento perfeito"],
+    "lesser_jewellers": ["lesser jeweller's orb", "orbe do joalheiro menor",
+                         "orbe menor do joalheiro"],
+    "greater_jewellers": ["greater jeweller's orb", "orbe do joalheiro maior",
+                          "orbe maior do joalheiro"],
+    "perfect_jewellers": ["perfect jeweller's orb", "orbe do joalheiro perfeito",
+                          "orbe perfeito do joalheiro"],
+    "gemcutters": ["gemcutter's prism", "prisma do lapidario",
+                   "prisma do cortador de gemas"],
+    "glassblowers": ["glassblower's bauble", "bugiganga do soprador de vidro"],
+    "armourers": ["armourer's scrap", "sucata do armeiro"],
+    "blacksmiths": ["blacksmith's whetstone", "pedra de amolar do ferreiro"],
+    "arcanists": ["arcanist's etcher", "gravador do arcanista"],
+    "artificers": ["artificer's orb", "orbe do artifice"],
+    "wisdom": ["scroll of wisdom", "pergaminho de sabedoria"],
+    "transmutation_shard": ["transmutation shard", "fragmento de transmutacao"],
+    "regal_shard": ["regal shard", "fragmento real", "fragmento regio"],
+    "chance_shard": ["chance shard", "fragmento de chance", "fragmento da chance"],
+    "artificers_shard": ["artificer's shard", "fragmento do artifice"],
+    "simulacrum_splinter": ["simulacrum splinter", "lasca do simulacro",
+                            "fragmento do simulacro"],
+    "breach_splinter": ["breach splinter", "lasca da fenda", "fragmento da fenda"],
+    "hiveblood": ["hiveblood", "sangue da colmeia"],
+    "wombgift": ["wombgift", "dadiva do ventre"],
+    "verisium": ["verisium"],
+    "astragali": ["astragali", "astragalo"],
+    "scrap_metal": ["scrap metal", "sucata de metal"],
+    "burial_medallion": ["burial medallion", "medalhao funerario"],
+    "exotic_coinage": ["exotic coinage", "moeda exotica", "moedas exoticas"],
+    "broken_circle_artifact": ["broken circle artifact", "artefato do circulo quebrado"],
+    "black_scythe_artifact": ["black scythe artifact", "artefato da foice negra"],
+    "order_artifact": ["order artifact", "artefato da ordem"],
+    "sun_artifact": ["sun artifact", "artefato do sol"],
+    "gold": ["gold", "ouro"],
+}
+# Familias com nivel: palavra-base -> (normal, menor, maior, perfeito)
+_CURRENCY_FAMILIES = [
+    (("exalted", "exaltado"), "exalted", None, "greater_exalted", "perfect_exalted"),
+    (("chaos", "caos"), "chaos", None, "greater_chaos", "perfect_chaos"),
+    (("regal", "real", "regio"), "regal", None, "greater_regal", "perfect_regal"),
+    (("transmutation", "transmutacao"), "transmutation", None,
+     "greater_transmutation", "perfect_transmutation"),
+    (("augmentation", "aumento", "augmentacao"), "augmentation", None,
+     "greater_augmentation", "perfect_augmentation"),
+    (("jeweller", "joalheiro"), None, "lesser_jewellers",
+     "greater_jewellers", "perfect_jewellers"),
+]
+# Itens-moeda de todo tipo (essencia, omen, runa, osso do Abismo etc.):
+# entram como moeda nova com o nome copiado, sem precisar estar no catalogo.
+_CURRENCY_DYNAMIC_WORDS = (
+    "essence", "essencia", "omen", "pressagio", "rune", "runa",
+    "soul core", "nucleo de alma", "catalyst", "catalisador",
+    "distilled", "destilado", "abyssal bone", "osso abissal",
+    "collarbone", "jawbone", "rib bone", "osso de costela",
+    "splinter", "lasca", "shard", "fragmento", "artifact", "artefato",
+    "talisman", "talisma", "amulet coin",
+)
+
+
+def currency_slug(name):
+    slug = re.sub(r"[^a-z0-9]+", "_", norm(name)).strip("_")
+    return "dyn_" + (slug or "moeda")
+
+
+def parse_currency_text(raw):
+    """Moeda/item-moeda copiado com Ctrl+C -> {key,label,quantity,name}.
+
+    Le a pilha (Stack Size / Tamanho da pilha) e soma essa quantidade.
+    Reconhece PT e EN, niveis menor/maior/perfeito e qualquer item da
+    classe moeda (essencia, omen, runa, osso do Abismo...), que entra
+    como moeda nova. Pedra/tablet e texto qualquer retornam None.
+    """
+    raw = (raw or "").strip()
+    if not raw or is_waystone_text(raw) or is_tablet_text(raw):
+        return None
+    n = norm(raw)
+    name = parse_item_name(raw)
+    name_n = " ".join(norm(name).split())
+    header = "\n".join(n.splitlines()[:6])
+    is_currency_class = any(x in header for x in (
+        "stackable currency", "currency", "moeda empilhavel", "moeda",
+        "item class: essences", "classe do item: essencias",
+        "item class: omens", "item class: runes", "classe do item: runas"))
+    qty = first_number([
+        r"stack size:\s*([\d.,]+)", r"tamanho da pilha:\s*([\d.,]+)",
+        r"pilha:\s*([\d.,]+)", r"quantity:\s*([\d.,]+)",
+        r"quantidade:\s*([\d.,]+)"], n)
+    quantity = int(qty) if qty else 1
+    # 1) nome exato do catalogo/alias
+    for key, label in CURRENCY_TYPES:
+        aliases = [norm(label)] + _CURRENCY_ALIASES.get(key, [])
+        if name_n in aliases:
+            return {"key": key, "label": label, "quantity": quantity,
+                    "name": name, "dynamic": False}
+    # 2) familia com nivel (maior/perfeito/menor em qualquer ordem)
+    words = set(re.findall(r"[a-z]+", name_n))
+    if "orb" in words or "orbe" in words:
+        tier = ("perfect" if words & {"perfect", "perfeito"} else
+                "greater" if words & {"greater", "maior"} else
+                "lesser" if words & {"lesser", "menor"} else "normal")
+        for bases, normal, lesser, greater, perfect in _CURRENCY_FAMILIES:
+            if words & set(bases):
+                key = {"normal": normal, "lesser": lesser,
+                       "greater": greater, "perfect": perfect}[tier]
+                if key:
+                    return {"key": key, "label": CURRENCY_LABELS[key],
+                            "quantity": quantity, "name": name,
+                            "dynamic": False}
+        if words & {"divine", "divino"}:
+            return {"key": "divine", "label": CURRENCY_LABELS["divine"],
+                    "quantity": quantity, "name": name, "dynamic": False}
+    # 3) qualquer item-moeda: classe moeda ou nome de item-moeda conhecido
+    if is_currency_class or any(w in name_n for w in _CURRENCY_DYNAMIC_WORDS):
+        # Sem classe moeda e sem pilha, nome solto nao basta (texto qualquer).
+        if is_currency_class or qty:
+            return {"key": currency_slug(name), "label": name,
+                    "quantity": quantity, "name": name, "dynamic": True}
+    return None
+
+
+def is_currency_text(raw):
+    return parse_currency_text(raw) is not None
 
 
 def item_fingerprint(raw):
@@ -1343,20 +1509,26 @@ def farm_stats(entries, period="Por hora (tudo)", now=None,
         (float(e.get("divine") or 0) + float(e.get("loot_divine") or 0)
          - float(e.get("cost_divine") or 0) for e in sel), default=0)
     currencies = {}
-    for key in CURRENCY_KEYS:
+    dynamic_labels = {}
+    for e in sel:
+        if isinstance(e.get("currency_labels"), dict):
+            dynamic_labels.update(e["currency_labels"])
+    all_keys = list(CURRENCY_KEYS) + [k for k in dynamic_labels
+                                      if k not in CURRENCY_LABELS]
+    for key in all_keys:
         total = sum(float((e.get("currencies") or {}).get(key) or 0)
                     if isinstance(e.get("currencies"), dict)
                     else float(e.get(key) or 0) for e in sel)
         if total:
             currencies[key] = {
-                "label": CURRENCY_LABELS[key], "total": total,
+                "label": CURRENCY_LABELS.get(key) or dynamic_labels.get(key, key),
+                "total": total,
                 "per_hour": (total / hours) if hours else 0,
                 "per_map": (total / len(sel)) if sel else 0}
     out["currencies"] = currencies
     values = {"divine": 1.0}
     for key, value in (currency_values or {}).items():
-        if key in CURRENCY_LABELS:
-            values[key] = parse_farm_number(value)
+        values[key] = parse_farm_number(value)
     converted = sum(c["total"] * values.get(key, 0)
                     for key, c in currencies.items())
     out["converted_divine"] = converted
@@ -1407,6 +1579,7 @@ def stats_texto(entries, period="Por hora (tudo)", now=None,
              f"💰 LUCRO: {st['profit_divine']:.2f} Divine  •  {st['profit_divine_per_hour']:.2f}/hora  •  {st['profit_divine_per_map']:.2f}/mapa",
              f"Melhor mapa: {st['best_profit_map']:.2f} Divine de lucro"]
     tracked = [k for k in CURRENCY_KEYS if k in st.get("currencies", {})]
+    tracked += [k for k in st.get("currencies", {}) if k not in CURRENCY_LABELS]
     if tracked:
         lines += ["", f"🔁 Conversão das moedas: {st['converted_divine']:.2f} Divine"
                   f"  •  {st['converted_divine_per_hour']:.2f}/hora"
@@ -1450,7 +1623,7 @@ def parse_farm_number(value):
 
 def make_farm_entry(objective, minutes=0, divine=0, exalted=0, chaos=0,
                     loot_divine=0, cost_divine=0, combo_score=None, when=None,
-                    currencies=None):
+                    currencies=None, currency_labels=None):
     """Registro de um mapa para a calculadora de farm."""
     entry = {
         "when": (when or datetime.now()).isoformat(timespec="seconds"),
@@ -1463,17 +1636,21 @@ def make_farm_entry(objective, minutes=0, divine=0, exalted=0, chaos=0,
         "cost_divine": parse_farm_number(cost_divine),
     }
     tracked = {}
+    labels = {}
     for key, value in (currencies or {}).items():
-        if key in CURRENCY_LABELS:
-            amount = parse_farm_number(value)
-            if amount:
-                tracked[key] = amount
+        amount = parse_farm_number(value)
+        if amount:
+            tracked[key] = amount
+            if key not in CURRENCY_LABELS:
+                labels[key] = str((currency_labels or {}).get(key) or key)
     for key in ("divine", "exalted", "chaos"):
         if entry[key] and key not in tracked:
             tracked[key] = entry[key]
         elif key in tracked:
             entry[key] = tracked[key]
     entry["currencies"] = tracked
+    if labels:
+        entry["currency_labels"] = labels
     if combo_score is not None:
         entry["combo_score"] = combo_score
     entry["profit_divine"] = (entry["divine"] + entry["loot_divine"]
@@ -2230,7 +2407,7 @@ def main():
                                anchor="w", justify="left", wraplength=230,
                                font=(FONT, 9))
     popup_direction.pack(fill="x", pady=(2, 0))
-    popup_state = {"after": None}
+    popup_state = {"after": None, "kind": None}
 
     def hide_popup():
         if popup_state["after"] is not None:
@@ -2248,6 +2425,7 @@ def main():
         o foco do jogo e some sozinha (novo Ctrl+C troca o conteudo e
         reinicia o tempo). Clicar no pop-up abre a telinha.
         """
+        popup_state["kind"] = kind
         item = analyze_item(raw, state["objective"], state["profile"],
                             state["archetype"])
         note = popup_notification(item, state["objective"], state["language"])
@@ -2285,9 +2463,13 @@ def main():
         return note
 
     def _popup_click(_event=None):
+        kind = popup_state.get("kind")
         hide_popup()
         toggle_panel(True)
-        if state["mode"] == "uma":
+        if kind == "currency":
+            show_tab("💰 Farm")
+            show_farm_view("moedas")
+        elif state["mode"] == "uma":
             show_tab("🎯 Uma por uma")
 
     for _wd in (popup, popup_inner, popup_score, popup_side,
@@ -2547,11 +2729,23 @@ def main():
 
     moedas_frame = tk.Frame(farm_frame, bg=PANEL)
     tk.Label(moedas_frame,
-             text="Marque uma ou várias moedas para acompanhar e digite a "
-                  "quantidade farmada neste mapa. Valor = quanto 1 moeda vale "
-                  "em Divine (editável, para converter o total).",
+             text="Ctrl+C numa moeda soma a pilha aqui (Divine, Exalted, "
+                  "Chaos maior/perfeito e todo item-moeda). Recopiar a mesma "
+                  "pilha soma de novo. Valor = quanto 1 moeda vale em Divine.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=410,
              font=(FONT, 8)).pack(fill="x", pady=(2, 4))
+    search_row = tk.Frame(moedas_frame, bg=PANEL)
+    search_row.pack(fill="x", pady=(0, 4))
+    tk.Label(search_row, text="🔎", bg=PANEL, fg=GOLD,
+             font=(FONT, 11, "bold")).pack(side="left", padx=(2, 4))
+    currency_search_var = tk.StringVar(value="")
+    currency_search_entry = tk.Entry(
+        search_row, textvariable=currency_search_var, bg=BTN, fg=CREAM,
+        insertbackground=CREAM, relief="flat", font=(FONT, 10))
+    currency_search_entry.pack(side="left", expand=True, fill="x", ipady=3)
+    search_hint = tk.Label(search_row, text="pesquisar moeda",
+                           bg=PANEL, fg=MUTED, font=(FONT, 8))
+    search_hint.pack(side="left", padx=(6, 2))
     moedas_head = tk.Frame(moedas_frame, bg=PANEL)
     moedas_head.pack(fill="x")
     tk.Label(moedas_head, text="acompanhar · moeda", bg=PANEL, fg=GOLD,
@@ -2583,7 +2777,18 @@ def main():
         tracked_saved = list(DEFAULT_TRACKED_CURRENCIES)
     currency_values_saved = settings.get("currency_values_divine") or {}
     farm_currency_vars = {}
-    for key, label in CURRENCY_TYPES:
+    farm_currency_rows = {}
+    farm_currency_labels = {}
+    dynamic_saved = settings.get("farm_currency_labels") or {}
+    if isinstance(dynamic_saved, dict):
+        farm_currency_labels.update({str(k): str(v) for k, v in dynamic_saved.items()})
+    for _entry in state.get("farm_entries", []):
+        if isinstance(_entry.get("currency_labels"), dict):
+            farm_currency_labels.update(_entry["currency_labels"])
+
+    def add_currency_row(key, label):
+        if key in farm_currency_vars:
+            return farm_currency_vars[key]
         row = tk.Frame(moedas_inner, bg=PANEL)
         row.pack(fill="x", pady=1)
         tracked_var = tk.BooleanVar(value=key in tracked_saved)
@@ -2605,7 +2810,36 @@ def main():
                  insertbackground=CREAM, relief="flat", justify="center",
                  font=(FONT, 9)).pack(side="left", padx=2)
         farm_currency_vars[key] = (tracked_var, qty_var, value_var)
+        farm_currency_rows[key] = row
+        if key not in CURRENCY_LABELS:
+            farm_currency_labels[key] = label
+        return farm_currency_vars[key]
 
+    for key, label in CURRENCY_TYPES:
+        add_currency_row(key, label)
+    for key, label in list(farm_currency_labels.items()):
+        if key not in CURRENCY_LABELS:
+            add_currency_row(key, label)
+
+    def filter_currency_rows(*_args):
+        """Pesquisa de moeda especifica: filtra a lista pelo nome."""
+        term = norm(currency_search_var.get()).strip()
+        shown = 0
+        for key, row in farm_currency_rows.items():
+            label = CURRENCY_LABELS.get(key) or farm_currency_labels.get(key, key)
+            match = (not term or term in norm(label) or term in norm(key)
+                     or term in norm(label.replace("Orb", "Orbe")))
+            if match:
+                row.pack(fill="x", pady=1)
+                shown += 1
+            else:
+                row.pack_forget()
+        search_hint.configure(
+            text=f"{shown} moeda(s)" if term else "pesquisar moeda")
+        _moedas_resize()
+        moedas_canvas.yview_moveto(0)
+
+    currency_search_var.trace_add("write", filter_currency_rows)
     rates_row = tk.Frame(farm_frame, bg=PANEL)
     rates_row.pack(fill="x", pady=(6, 2))
     tk.Label(rates_row, text="1 Divine =", bg=PANEL, fg=GOLD,
@@ -2683,6 +2917,7 @@ def main():
         settings["currency_values_divine"] = {
             key: vars_[2].get() for key, vars_ in farm_currency_vars.items()
             if vars_[2].get().strip() and key != "divine"}
+        settings["farm_currency_labels"] = dict(farm_currency_labels)
         settings["divine_in_chaos"] = divine_chaos_var.get()
         settings["divine_in_exalted"] = divine_exalted_var.get()
         save_settings(settings)
@@ -2770,6 +3005,7 @@ def main():
             return
         entry = make_farm_entry(state["objective"], minutes=minutes,
                                 currencies=currencies,
+                                currency_labels=farm_currency_labels,
                                 loot_divine=farm_loot_var.get(),
                                 cost_divine=farm_cost_var.get())
         state["farm_entries"].append(entry)
@@ -3751,6 +3987,57 @@ def main():
                 "Copie a próxima com Ctrl+C.")
 
 
+    def show_currency_popup(parsed, total):
+        """Pop-up da moeda somada: +pilha e total na calculadora."""
+        popup_state["kind"] = "currency"
+        popup.configure(highlightbackground=GOLD)
+        popup_score.configure(text=f"+{parsed['quantity']}", bg=GOLD,
+                              fg=SCORE_FG)
+        popup_headline.configure(text="💰 MOEDA SOMADA", fg=GOLD)
+        popup_name.configure(text=parsed["label"])
+        popup_direction.configure(
+            text=f"Total na calculadora: {total:g} · clique para abrir "
+                 "a aba Farm e registrar o mapa.")
+        popup.update_idletasks()
+        width = max(300, popup.winfo_reqwidth())
+        height = popup.winfo_reqheight()
+        screen_w = root.winfo_screenwidth()
+        screen_h = root.winfo_screenheight()
+        x = root.winfo_x() + 72
+        if x + width > screen_w - 8:
+            x = root.winfo_x() - width - 8
+        x = max(8, min(x, screen_w - width - 8))
+        y = max(8, min(root.winfo_y(), screen_h - height - 8))
+        popup.geometry(f"{width}x{height}+{x}+{y}")
+        popup.deiconify(); popup.lift()
+        popup.attributes("-topmost", True)
+        if popup_state["after"] is not None:
+            try:
+                root.after_cancel(popup_state["after"])
+            except Exception:
+                pass
+        duration = 60000 if os.environ.get("MESTRE_DEMO_POPUP") else POPUP_MS
+        popup_state["after"] = root.after(duration, hide_popup)
+
+    def register_currency(raw):
+        """Ctrl+C em moeda: soma a pilha na calculadora de farm."""
+        if capture.paused:
+            return None
+        parsed = parse_currency_text(raw)
+        if not parsed:
+            return None
+        key, label = parsed["key"], parsed["label"]
+        tracked_var, qty_var, _value_var = add_currency_row(key, label)
+        tracked_var.set(True)
+        total = parse_farm_number(qty_var.get()) + parsed["quantity"]
+        qty_var.set(f"{total:g}")
+        save_farm_currency_settings()
+        filter_currency_rows()
+        show_currency_popup(parsed, total)
+        refresh(f"💰 +{parsed['quantity']} {label} somado(s) na calculadora "
+                f"(total {total:g}). Registre o mapa na aba Farm.")
+        return parsed
+
     def poll_clipboard():
         try:
             raw = root.clipboard_get()
@@ -3765,6 +4052,8 @@ def main():
                 if state["mode"] != "uma" and state["tab"] != "▦ Tablets":
                     show_tab("▦ Tablets")
                 register_tablet(raw)
+            elif raw and is_currency_text(raw):
+                register_currency(raw)
         root.after(300, poll_clipboard)
 
     def apply_language():
@@ -3914,6 +4203,13 @@ def main():
                 farm_currency_vars[_key][0].set(True)
                 farm_currency_vars[_key][1].set(_qty)
                 farm_currency_vars[_key][2].set(_val)
+            register_currency("Item Class: Stackable Currency\nRarity: Currency\n"
+                              "Divine Orb\n--------\nStack Size: 1/10\n")
+            register_currency("Classe do Item: Moeda Empilhavel\nRaridade: Moeda\n"
+                              "Orbe do Caos Perfeito\n--------\n"
+                              "Tamanho da pilha: 3/20\n")
+            if os.environ.get("MESTRE_DEMO_FARM_SEARCH"):
+                currency_search_var.set(os.environ["MESTRE_DEMO_FARM_SEARCH"])
             divine_chaos_var.set("100"); divine_exalted_var.set("25")
             farm_loot_var.set("0.6"); farm_cost_var.set("0.2")
             state["timer_elapsed"] = 16 * 60 + 42
