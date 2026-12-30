@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.15 - Path of Exile 2
+Mestre Farm Overlay v1.16 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.15.0"
+APP_VERSION = "1.16.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -472,6 +472,54 @@ def item_fingerprint(raw):
 def low_score_capture_indexes(ranked, threshold=50):
     """Indices de captura das pedras com nota abaixo do limite."""
     return [item["capture_index"] for item in ranked if item["score"] < threshold]
+
+
+SINGLE_THRESHOLD = 50
+VIEW_MODES = ["uma", "dez"]
+
+
+def single_verdict(item, objective):
+    """Modo uma por uma: boa/ruim pelo corte de 50, para organizar a bag.
+
+    Devolve veredito, qualidade para o objetivo e a legenda (por que e
+    boa/ruim), montada dos motivos/cuidados que o motor ja calculou.
+    """
+    score = int(item.get("score", 0))
+    good = score >= SINGLE_THRESHOLD
+    if score >= 85:
+        quality = "excelente"
+    elif score >= 70:
+        quality = "muito boa"
+    elif score >= SINGLE_THRESHOLD:
+        quality = "boa"
+    elif score >= 35:
+        quality = "fraca"
+    else:
+        quality = "ruim"
+    kind_label = "tablet" if item.get("kind") == "tablet" else "pedra"
+    reasons = [pt(r) for r in item.get("reasons", [])[:4]]
+    warnings = [pt(w) for w in item.get("warnings", [])[:3]]
+    if good:
+        headline = "✅ BOA"
+        direction = "➡ separa do lado das boas na bag"
+        why = ("; ".join(reasons) if reasons else
+               "passou do corte de 50 para esse objetivo")
+        legend = (f"Para {objective}: {quality} ({score}/100, acima de 50). "
+                  f"Por que é boa: {why}.")
+        if warnings:
+            legend += " Cuidado: " + "; ".join(warnings) + "."
+    else:
+        headline = "❌ RUIM"
+        direction = "⬅ joga pra esquerda da bag (ruins)"
+        why = ("; ".join(warnings) if warnings else
+               "não passou do corte de 50 para esse objetivo")
+        legend = (f"Para {objective}: {quality} ({score}/100, abaixo de 50). "
+                  f"Por que é ruim: {why}.")
+        if reasons:
+            legend += " A favor: " + "; ".join(reasons) + "."
+    return {"good": good, "score": score, "quality": quality,
+            "headline": headline, "direction": direction, "legend": legend,
+            "kind_label": kind_label, "threshold": SINGLE_THRESHOLD}
 
 
 class StoneCapture:
@@ -1536,8 +1584,10 @@ def main():
              "objective": saved_objective if saved_objective in OBJECTIVES else OBJECTIVES[0],
              "profile": settings.get("profile") if settings.get("profile") in PROFILES else PROFILES[0],
              "archetype": settings.get("archetype") if settings.get("archetype") in ARCHETYPES else "Genérico",
-             "ranked": [], "ranked_tablets": [], "tab": "Pedras",
-             "selected_tablet": None, "update": None, "update_busy": False}
+             "ranked": [], "ranked_tablets": [], "tab": "◆ Pedras",
+             "selected_tablet": None, "update": None, "update_busy": False,
+             "mode": settings.get("view_mode") if settings.get("view_mode") in VIEW_MODES else "uma",
+             "last_single": None}
     try:
         stone_img = tk.PhotoImage(data=STONE_PNG_B64)
         stone_small = stone_img.subsample(2, 2)  # 64 -> 32px
@@ -1615,10 +1665,10 @@ def main():
     tabbar = tk.Frame(panel, bg=TAB_BG, highlightbackground=BORDER, highlightthickness=1)
     tabbar.pack(side="bottom", fill="x", padx=10, pady=(0, 8))
     tab_btns = {}
-    for name in ("Pedras", "Tablets", "🔍 Detalhe", "Opções"):
+    for name in ("🎯 Uma por uma", "◆ Pedras", "▦ Tablets", "🔍 Detalhe", "⚙ Opções"):
         b = tk.Button(tabbar, text=name, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground=ACCENT_LIGHT,
-                      font=(FONT, 10, "bold"), padx=8, pady=4)
+                      font=(FONT, 9, "bold"), padx=4, pady=4)
         b.pack(side="left", expand=True, fill="x", padx=2, pady=2)
         tab_btns[name] = b
 
@@ -1657,6 +1707,26 @@ def main():
 
     draw_chips()
 
+    # Modo de visualizacao: uma por uma (organizar a bag) ou 10 bolinhas.
+    mode_row = tk.Frame(content, bg=BG)
+    mode_row.pack(fill="x", pady=(2, 0))
+    tk.Label(mode_row, text="MODO", bg=BG, fg=GOLD, font=(FONT, 9, "bold"),
+             padx=2).pack(side="left")
+    mode_btns = {}
+    for _mode, _label in (("uma", "🎯 Uma por uma"), ("dez", "● 10 bolinhas")):
+        _b = tk.Button(mode_row, text=_label, relief="flat", cursor="hand2",
+                       activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                       font=(FONT, 10, "bold"), padx=10, pady=4,
+                       command=lambda m=_mode: set_mode(m))
+        _b.pack(side="left", expand=True, fill="x", padx=3)
+        mode_btns[_mode] = _b
+
+    def draw_mode_btns():
+        for _mode, _b in mode_btns.items():
+            _active = state["mode"] == _mode
+            _b.configure(bg=GOLD if _active else BTN,
+                         fg="#14100a" if _active else GOLD)
+
     counter = tk.Label(content, text=f"0/{SLOTS} pedras", bg=BG, fg=GOLD,
                        anchor="w", font=(FONT, 11, "bold"))
     status = tk.Label(content, text="Ctrl+C numa pedra: ela entra na bolinha já ordenada.",
@@ -1679,6 +1749,40 @@ def main():
     tablets_frame = tk.Frame(content, bg=BG)
     tablets_frame.pack(fill="x")
     options_frame = tk.Frame(content, bg=BG)
+
+    # Modo uma por uma: pontuacao em tamanho normal a esquerda e, ao lado,
+    # nome + veredito + legenda com as caracteristicas (por que e boa/ruim).
+    single_frame = tk.Frame(content, bg=PANEL, highlightbackground=BORDER,
+                            highlightthickness=1, padx=12, pady=12)
+    single_top = tk.Frame(single_frame, bg=PANEL)
+    single_top.pack(fill="x")
+    single_score = tk.Label(single_top, text="—", width=6, bg=PANEL, fg=MUTED,
+                            font=(FONT, 18, "bold"), padx=6, pady=8)
+    single_score.pack(side="left", padx=(0, 12))
+    single_side = tk.Frame(single_top, bg=PANEL)
+    single_side.pack(side="left", fill="x", expand=True)
+    single_name = tk.Label(single_side, text="Copie uma pedra ou tablet com Ctrl+C",
+                           bg=PANEL, fg=CREAM, anchor="w", justify="left",
+                           wraplength=270, font=(FONT, 12, "bold"))
+    single_name.pack(fill="x")
+    single_headline = tk.Label(single_side, text="", bg=PANEL, fg=MUTED,
+                               anchor="w", wraplength=270, justify="left", font=(FONT, 14, "bold"))
+    single_headline.pack(fill="x", pady=(2, 0))
+    single_direction = tk.Label(single_side, text="", bg=PANEL, fg=MUTED,
+                                anchor="w", justify="left", wraplength=270,
+                                font=(FONT, 11, "bold"))
+    single_direction.pack(fill="x", pady=(2, 0))
+    single_gauge = tk.Canvas(single_frame, width=410, height=34, bg=PANEL,
+                             highlightthickness=0)
+    single_gauge.pack(fill="x", pady=(10, 2))
+    single_legend = tk.Label(single_frame, text="", bg=PANEL, fg=CREAM,
+                             anchor="w", justify="left", wraplength=410,
+                             font=(FONT, 11))
+    single_legend.pack(fill="x", pady=(4, 0))
+    single_next = tk.Label(single_frame, bg=PANEL, fg=MUTED, anchor="w",
+                           justify="left", wraplength=410, font=(FONT, 10),
+                           text="Organizou na bag? Copie a próxima com Ctrl+C.")
+    single_next.pack(fill="x", pady=(8, 0))
 
     def make_rows(parent):
         made = []
@@ -2013,7 +2117,7 @@ def main():
                                       state["profile"], state["archetype"])
         state["ranked_tablets"] = rank_tablets(capture_tablets.raws, state["objective"],
                                                state["profile"], state["ranked"])
-        if state["tab"] == "Tablets":
+        if state["tab"] == "▦ Tablets":
             counter.configure(text=f"{capture_tablets.count}/{SLOTS} tablets",
                               fg=GREEN if capture_tablets.complete else GOLD)
         else:
@@ -2036,7 +2140,15 @@ def main():
         clipboard_gate.reset(raw, clipboard_sequence())
 
     def clear_all():
-        if state["tab"] == "Tablets":
+        if state["tab"] == "🎯 Uma por uma":
+            capture.clear(); capture_tablets.clear()
+            state["selected"] = state["selected_tablet"] = None
+            state["last_single"] = None
+            reset_clipboard_gate()
+            draw_single()
+            refresh("Limpo. Copie a próxima pedra ou tablet com Ctrl+C.")
+            return
+        if state["tab"] == "▦ Tablets":
             capture_tablets.clear()
             state["selected_tablet"] = None
             reset_clipboard_gate()
@@ -2121,6 +2233,64 @@ def main():
 
 
     # ---------- atualizações (GitHub Releases) ----------
+    loading = {"win": None, "label": None, "sub": None, "bar": None,
+               "step": 0, "after": None}
+
+    def _loading_tick():
+        if loading["win"] is None:
+            return
+        loading["step"] = (loading["step"] + 1) % 20
+        bar = loading["bar"]
+        bar.delete("all")
+        bar.create_rectangle(0, 0, 300, 10, fill=BTN, outline=BORDER)
+        x = loading["step"] * 15
+        bar.create_rectangle(x, 0, min(300, x + 70), 10, fill=GOLD, outline="")
+        loading["after"] = root.after(120, _loading_tick)
+
+    def show_loading(text, sub=""):
+        """Telinha de carregamento ao verificar/baixar atualização."""
+        if loading["win"] is None:
+            win = tk.Toplevel(panel)
+            win.overrideredirect(True)
+            win.attributes("-topmost", True)
+            win.configure(bg=PANEL, highlightbackground=GOLD, highlightthickness=2)
+            tk.Label(win, text="⬆ MESTRE FARM", bg=PANEL, fg=GOLD,
+                     font=(FONT, 12, "bold"), padx=18, pady=10).pack(fill="x")
+            loading["label"] = tk.Label(win, text=text, bg=PANEL, fg=CREAM,
+                                        wraplength=320, justify="center",
+                                        font=(FONT, 12, "bold"), padx=18)
+            loading["label"].pack(fill="x")
+            loading["sub"] = tk.Label(win, text=sub, bg=PANEL, fg=MUTED,
+                                      wraplength=320, justify="center",
+                                      font=(FONT, 10), padx=18, pady=6)
+            loading["sub"].pack(fill="x")
+            loading["bar"] = tk.Canvas(win, width=300, height=10, bg=PANEL,
+                                       highlightthickness=0)
+            loading["bar"].pack(padx=18, pady=(2, 16))
+            loading["win"] = win
+        else:
+            loading["label"].configure(text=text)
+            loading["sub"].configure(text=sub)
+        win = loading["win"]
+        win.update_idletasks()
+        x = panel.winfo_x() + max(0, (panel.winfo_width() - win.winfo_reqwidth()) // 2)
+        y = panel.winfo_y() + 180
+        win.geometry(f"+{x}+{y}")
+        win.deiconify(); win.lift()
+        if loading["after"] is None:
+            _loading_tick()
+
+    def hide_loading():
+        if loading["after"] is not None:
+            try:
+                root.after_cancel(loading["after"])
+            except Exception:
+                pass
+            loading["after"] = None
+        if loading["win"] is not None:
+            loading["win"].destroy()
+            loading["win"] = None
+
     def _draw_update_btn():
         info = state.get("update")
         if state.get("update_busy"):
@@ -2134,6 +2304,8 @@ def main():
 
     def _update_found(info, manual=False):
         state["update_busy"] = False
+        if manual:
+            hide_loading()
         state["update"] = info
         _draw_update_btn()
         if info:
@@ -2142,6 +2314,9 @@ def main():
             if not state["panel_open"]:
                 toggle_panel(True)
         elif manual:
+            show_loading("✔ Verificação terminou",
+                         f"Você já está na versão mais nova (v{APP_VERSION}).")
+            root.after(1600, hide_loading)
             refresh(f"Você já está na versão mais nova (v{APP_VERSION}).")
 
     def check_updates(manual=False):
@@ -2150,6 +2325,10 @@ def main():
         state["update_busy"] = True
         _draw_update_btn()
         if manual:
+            if not state["panel_open"]:
+                toggle_panel(True)
+            show_loading("Verificando atualizações…",
+                         "Procurando versão nova no GitHub. Aguarde.")
             refresh("Verificando atualizações no GitHub…")
         import threading
         def _work():
@@ -2167,6 +2346,9 @@ def main():
                 subprocess.Popen([sys.executable, os.path.abspath(__file__)],
                                  cwd=APP_DIR)
         except Exception:
+            show_loading("✔ Atualização terminou!",
+                         "Não consegui reabrir sozinho: feche e abra o "
+                         "MestreFarm.exe para usar a versão nova.")
             refresh("Atualizado! Feche e abra o MestreFarm.exe para usar a versão nova.")
             return
         root.destroy()
@@ -2178,6 +2360,11 @@ def main():
             return
         state["update_busy"] = True
         _draw_update_btn()
+        if not state["panel_open"]:
+            toggle_panel(True)
+        show_loading(f"Baixando a atualização v{info['version']}…",
+                     "Não feche o programa. Quando terminar, ele fecha "
+                     "e reabre sozinho na versão nova.")
         refresh(f"Baixando a v{info['version']}…")
         import threading, tempfile
         def _work():
@@ -2193,6 +2380,9 @@ def main():
 
     def _update_failed(exc):
         state["update_busy"] = False
+        show_loading("Não consegui atualizar",
+                     f"{exc}. Tente de novo no botão ⬆ Atualizar.")
+        root.after(2600, hide_loading)
         _draw_update_btn()
         refresh(f"Não consegui atualizar ({exc}). Tente de novo no botão ⬆.")
 
@@ -2200,21 +2390,90 @@ def main():
         state["update_busy"] = False
         state["update"] = None
         _draw_update_btn()
-        refresh("✔ Atualizado! Reiniciando o Mestre Farm…")
-        root.after(800, _restart_app)
+        show_loading("✔ Atualização terminou!",
+                     "Fechando e reabrindo o Mestre Farm automaticamente…")
+        refresh("✔ Atualização terminou! Fechando e reabrindo…")
+        root.after(1600, _restart_app)
 
     update_btn.configure(command=apply_update)
+
+    def draw_single():
+        last = state.get("last_single")
+        if not last:
+            single_score.configure(text="—", bg=PANEL, fg=MUTED)
+            single_name.configure(text="Copie uma pedra ou tablet com Ctrl+C")
+            single_headline.configure(text="", fg=MUTED)
+            single_direction.configure(text="", fg=MUTED)
+            single_legend.configure(
+                text=f"Para {state['objective']}: nota 50 ou mais é boa "
+                     "(separa do lado das boas); abaixo de 50 é ruim "
+                     "(joga pra esquerda da bag).")
+            single_gauge.delete("all")
+            return
+        item = analyze_item(last["raw"], state["objective"], state["profile"],
+                            state["archetype"])
+        v = single_verdict(item, state["objective"])
+        color = GREEN if v["good"] else RED
+        single_score.configure(text=f"{v['score']}", bg=color, fg=SCORE_FG)
+        single_name.configure(text=item["title"])
+        single_headline.configure(
+            text=f"{v['headline']} · {v['quality']} para o objetivo", fg=color)
+        single_direction.configure(text=v["direction"], fg=color)
+        single_legend.configure(text=v["legend"])
+        # Barra 0-100 com a marca dos 50 bem visivel.
+        g = single_gauge
+        g.delete("all")
+        x0, x1, y = 6, 404, 14
+        g.create_rectangle(x0, y, x1, y + 10, fill=BTN, outline=BORDER)
+        fill_x = x0 + (x1 - x0) * v["score"] / 100.0
+        g.create_rectangle(x0, y, fill_x, y + 10, fill=color, outline="")
+        mid = x0 + (x1 - x0) * 0.5
+        g.create_line(mid, y - 6, mid, y + 16, fill="#ffffff", width=2)
+        g.create_text(mid, y + 26, text="50", fill=CREAM, font=(FONT, 9, "bold"))
+        g.create_text(x0 + 4, y + 26, text="0 ruim", fill=RED, anchor="w",
+                      font=(FONT, 9, "bold"))
+        g.create_text(x1 - 4, y + 26, text="100 boa", fill=GREEN, anchor="e",
+                      font=(FONT, 9, "bold"))
+        single_frame.configure(highlightbackground=color, highlightthickness=2)
+
+    def show_single(raw, kind):
+        state["last_single"] = {"raw": raw, "kind": kind}
+        draw_single()
+        if state["tab"] != "🎯 Uma por uma":
+            show_tab("🎯 Uma por uma")
+        if not state["panel_open"]:
+            toggle_panel(True)
+        panel.lift()
+
+    def set_mode(mode):
+        state["mode"] = mode
+        settings["view_mode"] = mode
+        save_settings(settings)
+        draw_mode_btns()
+        if mode == "uma":
+            show_tab("🎯 Uma por uma")
+            refresh("Modo uma por uma: cada Ctrl+C mostra a nota e se é boa "
+                    "(50+) ou ruim (abaixo de 50) para organizar a bag.")
+        else:
+            show_tab("◆ Pedras")
+            refresh("Modo 10 bolinhas: pedras ordenadas, melhor primeiro.")
 
     def show_tab(name):
         state["tab"] = name
         for n, b in tab_btns.items():
             b.configure(bg=TAB_ACTIVE if n == name else TAB_BG,
                         fg="#14100a" if n == name else CREAM)
-        for frame in (stones_frame, tablets_frame, options_frame, attr_box):
+        for frame in (stones_frame, tablets_frame, options_frame, attr_box, single_frame):
             frame.pack_forget()
         stones_head.pack_forget()
         tablets_head.pack_forget()
-        if name == "Tablets":
+        if name == "🎯 Uma por uma":
+            single_frame.pack(fill="x", pady=(6, 0), before=clear_row)
+            draw_single()
+            msg.configure(text="Uma por uma: copie, veja a nota e organize na bag")
+            refresh("50 ou mais: boa, separa do lado das boas. Abaixo de 50: "
+                    "ruim, joga pra esquerda da bag.")
+        elif name == "▦ Tablets":
             # todas as 10 tablets, ordenadas, com a pedra indicada
             tablets_head.pack(fill="x", pady=(6, 2), before=clear_row)
             tablets_frame.pack(fill="x", before=clear_row)
@@ -2223,7 +2482,7 @@ def main():
             msg.configure(text="Copie as tablets que você tem na sua bag")
             refresh("Cada Ctrl+C numa tablet entra ordenada e eu indico "
                     "em qual pedra ela combina melhor.")
-        elif name == "Opções":
+        elif name == "⚙ Opções":
             options_frame.pack(fill="x", before=clear_row)
             msg.configure(text="Opções do Mestre Farm")
             refresh("Perfil e tipo de personagem ajustam o peso do perigo "
@@ -2249,7 +2508,8 @@ def main():
 
     for name, b in tab_btns.items():
         b.configure(command=lambda n=name: show_tab(n))
-    show_tab("Pedras")
+    draw_mode_btns()
+    show_tab("🎯 Uma por uma" if state["mode"] == "uma" else "◆ Pedras")
 
     def on_objective_change(*_args):
         state["objective"] = objective_var.get()
@@ -2257,8 +2517,9 @@ def main():
         settings["objective"] = state["objective"]
         save_settings(settings)
         hide_tip()
+        draw_single()
         refresh(f"Objetivo: {state['objective']}. Pedras e tablets reordenadas — melhor em cima.")
-        if state["tab"] == "Tablets" and state["selected_tablet"] is not None \
+        if state["tab"] == "▦ Tablets" and state["selected_tablet"] is not None \
                 and state["selected_tablet"] < capture_tablets.count:
             show_tablet_attrs(state["selected_tablet"])
         elif state["selected"] is not None and state["selected"] < capture.count:
@@ -2327,6 +2588,8 @@ def main():
 
     # ---------- registro automatico por Ctrl+C (sem F9) ----------
     def register(raw):
+        if state["mode"] == "uma":
+            show_single(raw, "waystone")
         result = capture.add(raw)
         if result == "ignored":
             return
@@ -2350,7 +2613,7 @@ def main():
             refresh(f"✅ {SLOTS}/{SLOTS} pedras. Melhor: a 1ª bolinha "
                     f"(nota {state['ranked'][0]['score']}/100) para {state['objective']}.")
             low = low_score_capture_indexes(state["ranked"], 50)
-            if low:
+            if low and state["mode"] != "uma":
                 panel.lift()
                 if messagebox.askyesno(
                         "Remover pedras fracas?",
@@ -2370,6 +2633,8 @@ def main():
                     "Copie a próxima com Ctrl+C.")
 
     def register_tablet(raw):
+        if state["mode"] == "uma":
+            show_single(raw, "tablet")
         result = capture_tablets.add(raw)
         if result == "ignored":
             return
@@ -2403,8 +2668,8 @@ def main():
             if raw and is_waystone_text(raw):
                 register(raw)
             elif raw and is_tablet_text(raw):
-                if state["tab"] != "Tablets":
-                    show_tab("Tablets")
+                if state["mode"] != "uma" and state["tab"] != "▦ Tablets":
+                    show_tab("▦ Tablets")
                 register_tablet(raw)
         root.after(300, poll_clipboard)
 
@@ -2430,6 +2695,7 @@ def main():
             ("Rota de Pedras", 15, 1, 10, 8, 12, 18, 140,
              ["Monsters have more Life", "Monsters are Armoured"]),
         ]
+        demo_raws = []
         for name, tier, revives, rarity, pack, mrarity, eff, drop, mods in demo_specs:
             raw = ("Item Class: Waystones\nRarity: Rare\n"
                    f"{name}\nWaystone (Tier {tier})\n--------\n"
@@ -2437,6 +2703,7 @@ def main():
                    f"Pack Size: +{pack}%\nMonster Rarity: +{mrarity}%\n"
                    f"Monster Effectiveness: +{eff}%\nWaystone Drop Chance: +{drop}%\n"
                    "--------\nItem Level: 80\n--------\n" + "\n".join(mods) + "\n")
+            demo_raws.append(raw)
             register(raw)
         demo_tablets = [
             ("Irradiated Tablet", ["Monsters have 14% increased Effectiveness",
@@ -2457,11 +2724,16 @@ def main():
                    f"{name}\n--------\n10 uses remaining\n--------\n"
                    "Item Level: 79\n--------\n" + "\n".join(mods) + "\n")
             register_tablet(raw)
-        show_tab(os.environ.get("MESTRE_DEMO_TAB", "Pedras"))
-        if state["tab"] == "Pedras" and state["ranked"]:
+        if os.environ.get("MESTRE_DEMO_SINGLE"):
+            state["mode"] = "uma"
+            draw_mode_btns()
+            show_single(demo_raws[0], "waystone")
+        show_tab(os.environ.get("MESTRE_DEMO_TAB", "◆ Pedras"))
+        if state["tab"] == "◆ Pedras" and state["ranked"]:
             show_attrs(state["ranked"][0]["capture_index"])
-        toggle_panel(True)
         root.geometry("+40+40")
+        toggle_panel(True)
+        panel.geometry("+112+40")
 
     poll_clipboard()
     if not os.environ.get("MESTRE_DEMO"):

@@ -347,7 +347,7 @@ from mestre_farm_overlay import (APP_VERSION, parse_version, is_newer_version,
                                 check_for_update, apply_update_zip)
 assert parse_version("v1.13.0") == (1, 13, 0)
 assert parse_version("1.9") == (1, 9, 0)
-assert is_newer_version("v1.16.0") and not is_newer_version(APP_VERSION)
+assert is_newer_version("v1.17.0") and not is_newer_version(APP_VERSION)
 assert not is_newer_version("v1.12.9") and not is_newer_version("lixo")
 _rel = {"tag_name": "v9.9.9", "body": "novidades", "assets": [
     {"name": "completo.zip", "browser_download_url": "https://x/completo.zip"},
@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.15.0"
+assert APP_VERSION == "1.16.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -452,3 +452,26 @@ assert is_waystone_text(WAYSTONE_PT_RAFAEL), "pedra PT nao reconhecida"
 _item2 = analyze_item(WAYSTONE_PT_RAFAEL, OBJECTIVES[0])
 assert _item2["kind"] == "waystone" and _item2["score"] > 0, _item2
 print("TABLET/PEDRA PT+EN OK", _item["title"], _item["score"], "|", _item2["title"], _item2["score"])
+
+# --- v1.16: modo uma por uma (boa/ruim pelo corte de 50) ---
+from mestre_farm_overlay import single_verdict, SINGLE_THRESHOLD, VIEW_MODES
+assert SINGLE_THRESHOLD == 50 and VIEW_MODES == ["uma", "dez"]
+_boa = single_verdict({"kind": "waystone", "score": 82,
+                       "reasons": ["raridade de itens +45%"], "warnings": []},
+                      OBJECTIVES[0])
+assert _boa["good"] and _boa["quality"] == "muito boa"
+assert "BOA" in _boa["headline"] and "boas" in _boa["direction"]
+assert "acima de 50" in _boa["legend"] and "raridade" in _boa["legend"]
+assert OBJECTIVES[0] in _boa["legend"]
+_ruim = single_verdict({"kind": "tablet", "score": 32, "reasons": [],
+                        "warnings": ["poucos mods de recompensa para esse farm"]},
+                       OBJECTIVES[6])
+assert not _ruim["good"] and _ruim["quality"] == "ruim"
+assert "RUIM" in _ruim["headline"] and "esquerda" in _ruim["direction"]
+assert "abaixo de 50" in _ruim["legend"] and "poucos mods" in _ruim["legend"]
+assert single_verdict({"score": 50, "reasons": [], "warnings": []},
+                      OBJECTIVES[0])["good"]
+assert not single_verdict({"score": 49, "reasons": [], "warnings": []},
+                          OBJECTIVES[0])["good"]
+print("MODO UMA POR UMA OK", _boa["headline"], _boa["score"], "|",
+      _ruim["headline"], _ruim["score"])
