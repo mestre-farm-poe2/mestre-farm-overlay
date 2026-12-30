@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.31.0"
+assert APP_VERSION == "1.32.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -948,3 +948,13 @@ assert GOALS_EN["Diários/Runas"] == "Logbooks/Runes"
 assert MECHANICS_EN["Supervisor/Chefes"] == "Overseer/Bosses"
 assert "Verísio" in objective_text(_OBJ[10]) and "Verisium" in objective_text(_OBJ[10], "en")
 print("ROTULOS PT v1.31 OK")
+
+# --- v1.32 combinacao compacta: 3 tabuas reais por mecanica/objetivo ---
+from mestre_farm_overlay import common_tablet_combo, TABLET_IMAGES_B64, MECHANIC_CATEGORIES
+assert set(TABLET_IMAGES_B64) == {"ritual","irradiada","fenda","abismo","delirio","expedicao","templo","supervisor"}
+for _mech, _goals in MECHANIC_CATEGORIES:
+    for _goal, _idx in _goals:
+        _combo = common_tablet_combo(_mech, _goal)
+        assert len(_combo) == 3 and all(c[0] in TABLET_IMAGES_B64 for c in _combo), (_mech,_goal,_combo)
+assert [c[0] for c in common_tablet_combo("Ritual","Itens raros")] == ["ritual","ritual","irradiada"]
+print("COMBINACAO TABUAS COMPACTA v1.32 OK")
