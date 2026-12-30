@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.24 - Path of Exile 2
+MESTRE FARM OVERLAY v1.25 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -23,6 +23,12 @@ COMO USAR
   ordenada da melhor para a pior, com nota e cor.
 - Cores da nota: vermelho abaixo de 50, amarelo de 50 a 59, intermediaria
   de 60 a 69 e verde de 70 para cima.
+- Aba Farm: calculadora de farm no mapa. Primeira tela Moedas lucro, com
+  todas as moedas: marque uma ou varias para acompanhar, digite a quantidade
+  farmada, cronometro do mapa ou minutos, loot vendido e custo em Divine,
+  Registrar mapa. Em Medias: lucro por hora/mapa, medias por periodo e
+  conversao das moedas para total equivalente em Divine, Chaos e Exalted
+  (valor de cada moeda em Divine e cotacao editaveis).
 - Aba Melhores (embaixo): telinha com as melhores combinacoes de farm por
   objetivo (pedra ideal + 3 tablets meta), objetivo dos chips primeiro.
 - Aba Combinacao (embaixo): botao "Gerar melhor combinacao" monta a melhor

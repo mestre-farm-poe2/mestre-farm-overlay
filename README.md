@@ -33,7 +33,16 @@ primeiro conforme o seu objetivo de farm.
    ordenada da melhor para a pior.
    Cores da nota: **vermelho** abaixo de 50, **amarelo** de 50 a 59,
    **intermediária** de 60 a 69 e **verde** de 70 para cima.
-6. Na aba **🏆 Melhores** (embaixo) fica a telinha com as **melhores
+6. Na aba **💰 Farm** fica a **calculadora de farm no mapa**: a primeira
+   tela é **Moedas lucro**, com todas as moedas do jogo — marque **uma ou
+   várias** para acompanhar, digite a **quantidade farmada** de cada uma,
+   use o **cronômetro do mapa** (ou minutos manuais), informe loot vendido
+   e custo em Divine e clique **Registrar mapa**. Em **📊 Médias** ela
+   mostra lucro por hora/mapa, médias por período (tudo, última hora, hoje,
+   últimos 10 mapas) e a **conversão das moedas**: total equivalente em
+   **Divine, Chaos e Exalted**, com valor de cada moeda em Divine e cotação
+   1 Divine = X Chaos / Y Exalted editáveis.
+7. Na aba **🏆 Melhores** (embaixo) fica a telinha com as **melhores
    combinações de farm por objetivo** (pedra ideal + 3 tablets meta:
    Moedas, Ritual/únicos, Fenda, Abismo, Delírio, XP etc.), com o
    objetivo dos chips primeiro. Na aba **🧩 Combinação** (embaixo), o botão **Gerar melhor
@@ -43,9 +52,9 @@ primeiro conforme o seu objetivo de farm.
    50, ele avisa **pedra fraca**, mostra o que falta e manda trocar/
    rerrolar antes de gastar tablet boa. Em **⚙ Opções** dá para trocar
    o **idioma Português/English (PT/EN)**, salvo entre aberturas.
-7. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
+8. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
    melhores e indica **em qual pedra cada tablet combina**.
-8. Passe o mouse numa pedra para ver os parâmetros; clique para motivos
+9. Passe o mouse numa pedra para ver os parâmetros; clique para motivos
    e cuidados. **Limpar / recomeçar** zera para a próxima leva.
 
 ## Atualizações

@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.24.0"
+assert APP_VERSION == "1.25.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -706,3 +706,48 @@ assert _lines_en[0].startswith("🏆 BEST")
 _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert '"🏆 Melhores"' in _src and "draw_best_combos" in _src
 print("MELHORES COMBINACOES OK")
+
+
+# --- v1.25: calculadora de farm no mapa / Moedas lucro / conversao ---
+from mestre_farm_overlay import (CURRENCY_TYPES, CURRENCY_KEYS,
+    DEFAULT_TRACKED_CURRENCIES, make_farm_entry, format_duration,
+    parse_farm_number)
+assert len(CURRENCY_TYPES) >= 35
+assert DEFAULT_TRACKED_CURRENCIES == ["divine", "exalted", "chaos"]
+for _key in ("divine", "exalted", "chaos", "mirror", "vaal", "regal",
+             "annulment", "fracturing", "gold"):
+    assert _key in CURRENCY_KEYS
+assert parse_farm_number("1,5") == 1.5 and parse_farm_number("") == 0
+assert format_duration(754) == "12:34"
+_farm_entries = [
+    make_farm_entry(OBJECTIVES[0], minutes=30,
+                    currencies={"divine": 2, "exalted": 25, "chaos": 100, "vaal": 4},
+                    loot_divine=0.5, cost_divine=0.5),
+    make_farm_entry(OBJECTIVES[0], minutes=30,
+                    currencies={"divine": 1, "chaos": 50},
+                    loot_divine=0, cost_divine=0),
+]
+assert _farm_entries[0]["currencies"]["vaal"] == 4
+assert _farm_entries[0]["divine"] == 2 and _farm_entries[0]["chaos"] == 100
+_values = {"exalted": 0.04, "chaos": 0.01, "vaal": 0.05}
+_fst = farm_stats(_farm_entries, "Por hora (tudo)", currency_values=_values,
+                  divine_in_chaos=100, divine_in_exalted=25)
+assert _fst["maps"] == 2 and _fst["minutes"] == 60
+assert _fst["currencies"]["chaos"]["total"] == 150
+assert abs(_fst["currencies"]["chaos"]["per_hour"] - 150) < 0.01
+# convertido: 3 Divine + 25*0.04 + 150*0.01 + 4*0.05 = 5.7 Divine
+assert abs(_fst["converted_divine"] - 5.7) < 0.001, _fst
+assert abs(_fst["equivalent_chaos"] - 570) < 0.01
+assert abs(_fst["equivalent_exalted"] - 142.5) < 0.01
+assert abs(_fst["total_profit_divine"] - 5.7) < 0.001  # +0.5 loot -0.5 custo
+assert abs(_fst["total_profit_divine_per_map"] - 2.85) < 0.001
+_ftext = stats_texto(_farm_entries, "Por hora (tudo)", currency_values=_values,
+                     divine_in_chaos=100, divine_in_exalted=25)
+assert "Moedas farmadas" in _ftext and "equivale a 570 Chaos" in _ftext
+assert "Lucro total convertido" in _ftext and "Divine/hora" in _ftext
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert '"💰 Farm"' in _src and "Moedas lucro" in _src
+assert "Marque uma ou várias moedas" in _src
+assert "Registrar mapa" in _src and "Iniciar mapa" in _src
+assert "farm_currencies" in _src and "currency_values_divine" in _src
+print("CALCULADORA FARM v1.25 OK")

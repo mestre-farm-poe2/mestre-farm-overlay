@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.22 - Path of Exile 2
+Mestre Farm Overlay v1.25 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -46,9 +46,50 @@ OBJECTIVES = [
 ]
 PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
+# Moedas do PoE2 para a calculadora: a pessoa marca uma ou varias para
+# acompanhar; quantidade farmada de cada uma entra no registro do mapa.
+CURRENCY_TYPES = [
+    ("divine", "Divine Orb"), ("exalted", "Exalted Orb"),
+    ("chaos", "Chaos Orb"), ("mirror", "Mirror of Kalandra"),
+    ("annulment", "Orb of Annulment"), ("fracturing", "Fracturing Orb"),
+    ("vaal", "Vaal Orb"), ("regal", "Regal Orb"),
+    ("alchemy", "Orb of Alchemy"), ("chance", "Orb of Chance"),
+    ("transmutation", "Orb of Transmutation"),
+    ("augmentation", "Orb of Augmentation"),
+    ("greater_transmutation", "Greater Orb of Transmutation"),
+    ("perfect_transmutation", "Perfect Orb of Transmutation"),
+    ("greater_augmentation", "Greater Orb of Augmentation"),
+    ("perfect_augmentation", "Perfect Orb of Augmentation"),
+    ("greater_regal", "Greater Regal Orb"),
+    ("perfect_regal", "Perfect Regal Orb"),
+    ("greater_exalted", "Greater Exalted Orb"),
+    ("perfect_exalted", "Perfect Exalted Orb"),
+    ("greater_chaos", "Greater Chaos Orb"),
+    ("perfect_chaos", "Perfect Chaos Orb"),
+    ("lesser_jewellers", "Lesser Jeweller's Orb"),
+    ("greater_jewellers", "Greater Jeweller's Orb"),
+    ("perfect_jewellers", "Perfect Jeweller's Orb"),
+    ("gemcutters", "Gemcutter's Prism"),
+    ("glassblowers", "Glassblower's Bauble"),
+    ("armourers", "Armourer's Scrap"),
+    ("blacksmiths", "Blacksmith's Whetstone"),
+    ("arcanists", "Arcanist's Etcher"),
+    ("artificers", "Artificer's Orb"),
+    ("wisdom", "Scroll of Wisdom"),
+    ("transmutation_shard", "Transmutation Shard"),
+    ("regal_shard", "Regal Shard"), ("chance_shard", "Chance Shard"),
+    ("artificers_shard", "Artificer's Shard"),
+    ("simulacrum_splinter", "Simulacrum Splinter"),
+    ("breach_splinter", "Breach Splinter"),
+    ("ritual_tribute", "Tributo do Ritual"),
+    ("gold", "Ouro (Gold)"),
+]
+CURRENCY_KEYS = [key for key, _label in CURRENCY_TYPES]
+CURRENCY_LABELS = dict(CURRENCY_TYPES)
+DEFAULT_TRACKED_CURRENCIES = ["divine", "exalted", "chaos"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.24.0"
+APP_VERSION = "1.25.0"
 # Formula de pontuacao congelada: so muda com nova SCORING_VERSION
 # e atualizacao dos testes dourados (docs/PONTUACAO.md).
 SCORING_VERSION = "1.0"
@@ -102,7 +143,8 @@ def objective_text(objective, language="pt"):
 
 _EN_EXACT = {
  "🎯 Uma": "🎯 One", "◆ Pedras": "◆ Stones", "🧩 Combinação": "🧩 Combination", "🧩 Combo": "🧩 Combo",
- "🔍 Detalhe": "🔍 Detail", "🏆 Melhores": "🏆 Best",
+ "🔍 Detalhe": "🔍 Detail", "🏆 Melhores": "🏆 Best", "💰 Farm": "💰 Farm",
+ "Calculadora de farm no mapa": "Map farm calculator",
  "Melhores combinações de farm": "Best farm combinations", "⚙ Opções": "⚙ Options", "⬆ Atualizar": "⬆ Update",
  "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "MODO": "MODE",
  "🎯 Uma por uma": "🎯 One by one", "● 10 pedras": "● 10 stones",
@@ -1279,17 +1321,55 @@ def filter_entries(entries, period, now=None):
     return entries
 
 
-def farm_stats(entries, period="Por hora (tudo)", now=None):
+def farm_stats(entries, period="Por hora (tudo)", now=None,
+               currency_values=None, divine_in_chaos=0, divine_in_exalted=0):
     sel = filter_entries(entries, period, now)
     minutes = sum(float(e.get("minutes") or 0) for e in sel)
     hours = minutes / 60 if minutes else 0
     out = {"period": period, "maps": len(sel), "minutes": minutes,
            "avg_minutes": (minutes / len(sel)) if sel else 0}
-    for key in ("divine", "exalted", "chaos"):
+    for key in ("divine", "exalted", "chaos", "loot_divine", "cost_divine"):
         total = sum(float(e.get(key) or 0) for e in sel)
         out[key] = total
         out[key + "_per_hour"] = (total / hours) if hours else 0
         out[key + "_per_map"] = (total / len(sel)) if sel else 0
+    # Lucro em Divine: Divine dropado + loot vendido (valor em Divine)
+    # menos o custo do mapa (pedra/tablets, em Divine). Exalted/Chaos
+    # ficam separados porque a cotacao muda e nao inventamos preco.
+    out["profit_divine"] = out["divine"] + out["loot_divine"] - out["cost_divine"]
+    out["profit_divine_per_hour"] = (out["profit_divine"] / hours) if hours else 0
+    out["profit_divine_per_map"] = (out["profit_divine"] / len(sel)) if sel else 0
+    out["best_profit_map"] = max(
+        (float(e.get("divine") or 0) + float(e.get("loot_divine") or 0)
+         - float(e.get("cost_divine") or 0) for e in sel), default=0)
+    currencies = {}
+    for key in CURRENCY_KEYS:
+        total = sum(float((e.get("currencies") or {}).get(key) or 0)
+                    if isinstance(e.get("currencies"), dict)
+                    else float(e.get(key) or 0) for e in sel)
+        if total:
+            currencies[key] = {
+                "label": CURRENCY_LABELS[key], "total": total,
+                "per_hour": (total / hours) if hours else 0,
+                "per_map": (total / len(sel)) if sel else 0}
+    out["currencies"] = currencies
+    values = {"divine": 1.0}
+    for key, value in (currency_values or {}).items():
+        if key in CURRENCY_LABELS:
+            values[key] = parse_farm_number(value)
+    converted = sum(c["total"] * values.get(key, 0)
+                    for key, c in currencies.items())
+    out["converted_divine"] = converted
+    out["converted_divine_per_hour"] = (converted / hours) if hours else 0
+    out["converted_divine_per_map"] = (converted / len(sel)) if sel else 0
+    out["equivalent_chaos"] = converted * parse_farm_number(divine_in_chaos)
+    out["equivalent_exalted"] = converted * parse_farm_number(divine_in_exalted)
+    out["equivalent_chaos_per_hour"] = (out["equivalent_chaos"] / hours) if hours else 0
+    out["equivalent_exalted_per_hour"] = (out["equivalent_exalted"] / hours) if hours else 0
+    # Lucro total convertido: moedas convertidas + loot - custo.
+    out["total_profit_divine"] = converted + out["loot_divine"] - out["cost_divine"]
+    out["total_profit_divine_per_hour"] = (out["total_profit_divine"] / hours) if hours else 0
+    out["total_profit_divine_per_map"] = (out["total_profit_divine"] / len(sel)) if sel else 0
     scores = [float(e["combo_score"]) for e in sel if e.get("combo_score") is not None]
     out["avg_combo_score"] = (sum(scores) / len(scores)) if scores else None
     out["best_divine_map"] = max((float(e.get("divine") or 0) for e in sel), default=0)
@@ -1297,41 +1377,113 @@ def farm_stats(entries, period="Por hora (tudo)", now=None):
     for e in sel:
         obj = e.get("objective") or "sem objetivo"
         bucket = by_objective.setdefault(obj, {"maps": 0, "minutes": 0.0, "divine": 0.0,
-                                               "exalted": 0.0, "chaos": 0.0})
+                                               "exalted": 0.0, "chaos": 0.0,
+                                               "loot_divine": 0.0, "cost_divine": 0.0})
         bucket["maps"] += 1
         bucket["minutes"] += float(e.get("minutes") or 0)
-        for key in ("divine", "exalted", "chaos"):
+        for key in ("divine", "exalted", "chaos", "loot_divine", "cost_divine"):
             bucket[key] += float(e.get(key) or 0)
     for bucket in by_objective.values():
         h = bucket["minutes"] / 60 if bucket["minutes"] else 0
         bucket["divine_per_hour"] = (bucket["divine"] / h) if h else 0
+        bucket["profit_divine"] = (bucket["divine"] + bucket["loot_divine"]
+                                   - bucket["cost_divine"])
+        bucket["profit_divine_per_hour"] = (bucket["profit_divine"] / h) if h else 0
     out["by_objective"] = by_objective
     return out
 
 
-def stats_texto(entries, period="Por hora (tudo)", now=None):
-    st = farm_stats(entries, period, now)
+def stats_texto(entries, period="Por hora (tudo)", now=None,
+                currency_values=None, divine_in_chaos=0, divine_in_exalted=0):
+    st = farm_stats(entries, period, now, currency_values,
+                    divine_in_chaos, divine_in_exalted)
     if not st["maps"]:
         return ("MÉDIAS DO FARM - " + period + "\n\nNenhum mapa registrado nesse periodo.\n"
                 "Depois de cada mapa, registre Divine/Exalted/Chaos e os minutos.")
     lines = [f"MÉDIAS DO FARM - {period}", "",
              f"Mapas: {st['maps']}  •  tempo total: {st['minutes']:.0f} min  •  "
              f"media: {st['avg_minutes']:.1f} min/mapa", "",
-             f"Divine:  {st['divine']:.0f} total  •  {st['divine_per_hour']:.2f}/hora  •  {st['divine_per_map']:.2f}/mapa",
-             f"Exalted: {st['exalted']:.0f} total  •  {st['exalted_per_hour']:.1f}/hora  •  {st['exalted_per_map']:.1f}/mapa",
-             f"Chaos:   {st['chaos']:.0f} total  •  {st['chaos_per_hour']:.1f}/hora  •  {st['chaos_per_map']:.1f}/mapa", "",
-             f"Melhor mapa: {st['best_divine_map']:.0f} Divine"]
+             f"Loot vendido: {st['loot_divine']:.2f} Divine  •  custo: {st['cost_divine']:.2f} Divine", "",
+             f"💰 LUCRO: {st['profit_divine']:.2f} Divine  •  {st['profit_divine_per_hour']:.2f}/hora  •  {st['profit_divine_per_map']:.2f}/mapa",
+             f"Melhor mapa: {st['best_profit_map']:.2f} Divine de lucro"]
+    tracked = [k for k in CURRENCY_KEYS if k in st.get("currencies", {})]
+    if tracked:
+        lines += ["", f"🔁 Conversão das moedas: {st['converted_divine']:.2f} Divine"
+                  f"  •  {st['converted_divine_per_hour']:.2f}/hora"
+                  f"  •  {st['converted_divine_per_map']:.2f}/mapa"]
+        if st["equivalent_chaos"]:
+            lines.append(f"   equivale a {st['equivalent_chaos']:.0f} Chaos"
+                         f"  •  {st['equivalent_chaos_per_hour']:.1f}/hora")
+        if st["equivalent_exalted"]:
+            lines.append(f"   equivale a {st['equivalent_exalted']:.1f} Exalted"
+                         f"  •  {st['equivalent_exalted_per_hour']:.2f}/hora")
+        lines.append(f"💰 Lucro total convertido: {st['total_profit_divine']:.2f} Divine"
+                     f"  •  {st['total_profit_divine_per_hour']:.2f}/hora"
+                     f"  •  {st['total_profit_divine_per_map']:.2f}/mapa")
+        lines.append("Cotação editável na aba Farm; moeda sem valor em Divine não entra na conversão.")
+        lines += ["", "Moedas farmadas (acompanhadas):"]
+        for key in tracked:
+            c = st["currencies"][key]
+            lines.append(f"  • {c['label']}: {c['total']:.0f} total  •  "
+                         f"{c['per_hour']:.2f}/hora  •  {c['per_map']:.2f}/mapa")
     if st["avg_combo_score"] is not None:
         lines.append(f"Nota media das combinacoes: {st['avg_combo_score']:.0f}/100")
     if len(st["by_objective"]) > 1 or st["maps"] > 1:
         lines += ["", "Por objetivo:"]
         for obj, b in sorted(st["by_objective"].items(),
-                             key=lambda kv: kv[1]["divine_per_hour"], reverse=True):
-            lines.append(f"  • {obj}: {b['maps']} mapa(s), {b['divine_per_hour']:.2f} Divine/hora, "
+                             key=lambda kv: kv[1]["profit_divine_per_hour"], reverse=True):
+            lines.append(f"  • {obj}: {b['maps']} mapa(s), lucro {b['profit_divine_per_hour']:.2f} Divine/hora, "
                          f"{b['exalted']:.0f} Exalted, {b['chaos']:.0f} Chaos")
-    lines += ["", "Leitura: compare Divine/hora entre objetivos para saber qual farm esta pagando melhor para voce."]
+    lines += ["", "Leitura: compare o lucro Divine/hora entre objetivos para saber qual farm esta pagando melhor para voce."]
     return "\n".join(lines)
 
+
+
+
+def parse_farm_number(value):
+    """Numero digitado (aceita virgula) -> float >= 0; vazio/invalido -> 0."""
+    try:
+        return max(0.0, float(str(value or "").strip().replace(",", ".") or 0))
+    except Exception:
+        return 0.0
+
+
+def make_farm_entry(objective, minutes=0, divine=0, exalted=0, chaos=0,
+                    loot_divine=0, cost_divine=0, combo_score=None, when=None,
+                    currencies=None):
+    """Registro de um mapa para a calculadora de farm."""
+    entry = {
+        "when": (when or datetime.now()).isoformat(timespec="seconds"),
+        "objective": objective or OBJECTIVES[0],
+        "minutes": round(parse_farm_number(minutes), 2),
+        "divine": parse_farm_number(divine),
+        "exalted": parse_farm_number(exalted),
+        "chaos": parse_farm_number(chaos),
+        "loot_divine": parse_farm_number(loot_divine),
+        "cost_divine": parse_farm_number(cost_divine),
+    }
+    tracked = {}
+    for key, value in (currencies or {}).items():
+        if key in CURRENCY_LABELS:
+            amount = parse_farm_number(value)
+            if amount:
+                tracked[key] = amount
+    for key in ("divine", "exalted", "chaos"):
+        if entry[key] and key not in tracked:
+            tracked[key] = entry[key]
+        elif key in tracked:
+            entry[key] = tracked[key]
+    entry["currencies"] = tracked
+    if combo_score is not None:
+        entry["combo_score"] = combo_score
+    entry["profit_divine"] = (entry["divine"] + entry["loot_divine"]
+                              - entry["cost_divine"])
+    return entry
+
+
+def format_duration(seconds):
+    seconds = max(0, int(seconds or 0))
+    return f"{seconds // 60:02d}:{seconds % 60:02d}"
 
 
 def price_hint(result):
@@ -2013,6 +2165,9 @@ def main():
              "archetype": settings.get("archetype") if settings.get("archetype") in ARCHETYPES else "Genérico",
              "ranked": [], "ranked_tablets": [], "tab": "◆ Pedras",
              "selected_tablet": None, "update": None, "update_busy": False,
+             "farm_period": settings.get("farm_period") if settings.get("farm_period") in PERIODS else PERIODS[0],
+             "farm_entries": load_log(), "farm_view": "moedas",
+             "timer_running": False, "timer_started": None, "timer_elapsed": 0,
              "mode": settings.get("view_mode") if settings.get("view_mode") in VIEW_MODES else "uma",
              "language": os.environ.get("MESTRE_DEMO_LANG") if os.environ.get("MESTRE_DEMO_LANG") in LANGUAGES else (settings.get("language") if settings.get("language") in LANGUAGES else "pt"),
              "last_single": None}
@@ -2190,11 +2345,12 @@ def main():
     for name, label in (("🎯 Uma por uma", "🎯 Uma"), ("◆ Pedras", "◆ Pedras"),
                         ("▦ Tablets", "▦ Tablets"),
                         ("🧩 Combinação", "🧩 Combo"),
-                        ("🏆 Melhores", "🏆 Melhores"),
-                        ("🔍 Detalhe", "🔍 Detalhe"), ("⚙ Opções", "⚙ Opções")):
+                        ("🏆 Melhores", "🏆 Top"),
+                        ("💰 Farm", "💰 Farm"),
+                        ("🔍 Detalhe", "🔍 Det."), ("⚙ Opções", "⚙")):
         b = tk.Button(tabbar, text=label, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground=ACCENT_LIGHT,
-                      font=(FONT, 8, "bold"), padx=2, pady=4)
+                      font=(FONT, 8, "bold"), padx=1, pady=4)
         b.pack(side="left", expand=True, fill="x", padx=2, pady=2)
         tab_btns[name] = b
 
@@ -2351,6 +2507,297 @@ def main():
         best_text.insert("1.0", "\n".join(lines))
         best_text.configure(state="disabled")
         best_text.yview_moveto(0)
+
+
+    # Aba Farm: calculadora de farm no mapa. Primeira tela: Moedas lucro,
+    # com todas as moedas, quantidade farmada e escolha de uma/varias.
+    farm_frame = tk.Frame(content, bg=PANEL, highlightbackground=BORDER,
+                          highlightthickness=1, padx=8, pady=8)
+    farm_sub_row = tk.Frame(farm_frame, bg=PANEL)
+    farm_sub_row.pack(fill="x")
+    farm_sub_btns = {}
+    for _view, _label in (("moedas", "💰 Moedas lucro"), ("medias", "📊 Médias")):
+        _b = tk.Button(farm_sub_row, text=_label, relief="flat", cursor="hand2",
+                       activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                       font=(FONT, 10, "bold"), padx=8, pady=4,
+                       command=lambda v=_view: show_farm_view(v))
+        _b.pack(side="left", expand=True, fill="x", padx=2)
+        farm_sub_btns[_view] = _b
+    timer_row = tk.Frame(farm_frame, bg=PANEL)
+    timer_row.pack(fill="x", pady=(6, 2))
+    timer_lbl = tk.Label(timer_row, text="⏱ 00:00", bg=PANEL, fg=GOLD,
+                         font=(FONT, 15, "bold"))
+    timer_lbl.pack(side="left", padx=(2, 6))
+    timer_btn = tk.Button(timer_row, text="▶ Iniciar mapa", relief="flat",
+                          cursor="hand2", bg=GOLD, fg="#14100a",
+                          activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                          font=(FONT, 9, "bold"), padx=8, pady=4)
+    timer_btn.pack(side="left", expand=True, fill="x", padx=2)
+    timer_reset_btn = tk.Button(timer_row, text="↻ Zerar", relief="flat",
+                                cursor="hand2", bg=BTN, fg=GOLD,
+                                activebackground=BTN_ACTIVE,
+                                font=(FONT, 9, "bold"), padx=8, pady=4)
+    timer_reset_btn.pack(side="left", padx=2)
+    tk.Label(timer_row, text="min:", bg=PANEL, fg=MUTED,
+             font=(FONT, 9, "bold")).pack(side="left", padx=(4, 2))
+    farm_minutes_var = tk.StringVar(value="")
+    tk.Entry(timer_row, textvariable=farm_minutes_var, width=5, bg=BTN,
+             fg=CREAM, insertbackground=CREAM, relief="flat",
+             font=(FONT, 10, "bold"), justify="center").pack(side="left")
+
+    moedas_frame = tk.Frame(farm_frame, bg=PANEL)
+    tk.Label(moedas_frame,
+             text="Marque uma ou várias moedas para acompanhar e digite a "
+                  "quantidade farmada neste mapa. Valor = quanto 1 moeda vale "
+                  "em Divine (editável, para converter o total).",
+             bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=410,
+             font=(FONT, 8)).pack(fill="x", pady=(2, 4))
+    moedas_head = tk.Frame(moedas_frame, bg=PANEL)
+    moedas_head.pack(fill="x")
+    tk.Label(moedas_head, text="acompanhar · moeda", bg=PANEL, fg=GOLD,
+             anchor="w", font=(FONT, 8, "bold")).pack(side="left", expand=True, fill="x")
+    tk.Label(moedas_head, text="qtd.", bg=PANEL, fg=GOLD, width=7,
+             font=(FONT, 8, "bold")).pack(side="left")
+    tk.Label(moedas_head, text="valor Div", bg=PANEL, fg=GOLD, width=9,
+             font=(FONT, 8, "bold")).pack(side="left")
+    moedas_canvas = tk.Canvas(moedas_frame, bg=PANEL, highlightthickness=0,
+                              height=175)
+    moedas_scroll = tk.Scrollbar(moedas_frame, orient="vertical",
+                                 command=moedas_canvas.yview)
+    moedas_canvas.configure(yscrollcommand=moedas_scroll.set)
+    moedas_scroll.pack(side="right", fill="y")
+    moedas_canvas.pack(side="left", fill="both", expand=True)
+    moedas_inner = tk.Frame(moedas_canvas, bg=PANEL)
+    moedas_win = moedas_canvas.create_window((0, 0), window=moedas_inner,
+                                             anchor="nw")
+    def _moedas_resize(_e=None):
+        moedas_canvas.configure(scrollregion=moedas_canvas.bbox("all"))
+        moedas_canvas.itemconfigure(moedas_win, width=moedas_canvas.winfo_width())
+    moedas_inner.bind("<Configure>", _moedas_resize)
+    moedas_canvas.bind("<Configure>", _moedas_resize)
+    def _moedas_wheel(event):
+        moedas_canvas.yview_scroll(int(-event.delta / 120) or (-1 if event.delta > 0 else 1), "units")
+    moedas_canvas.bind("<MouseWheel>", _moedas_wheel)
+    tracked_saved = settings.get("farm_currencies")
+    if not isinstance(tracked_saved, list) or not tracked_saved:
+        tracked_saved = list(DEFAULT_TRACKED_CURRENCIES)
+    currency_values_saved = settings.get("currency_values_divine") or {}
+    farm_currency_vars = {}
+    for key, label in CURRENCY_TYPES:
+        row = tk.Frame(moedas_inner, bg=PANEL)
+        row.pack(fill="x", pady=1)
+        tracked_var = tk.BooleanVar(value=key in tracked_saved)
+        qty_var = tk.StringVar(value="")
+        default_value = "1" if key == "divine" else str(currency_values_saved.get(key, "") or "")
+        value_var = tk.StringVar(value=default_value)
+        check = tk.Checkbutton(row, text=label, variable=tracked_var,
+                               bg=PANEL, fg=CREAM, selectcolor=BTN,
+                               activebackground=PANEL,
+                               activeforeground=ACCENT_LIGHT,
+                               font=(FONT, 9), anchor="w",
+                               command=lambda: save_farm_currency_settings())
+        check.pack(side="left", expand=True, fill="x")
+        check.bind("<MouseWheel>", _moedas_wheel)
+        tk.Entry(row, textvariable=qty_var, width=7, bg=BTN, fg=CREAM,
+                 insertbackground=CREAM, relief="flat", justify="center",
+                 font=(FONT, 9, "bold")).pack(side="left", padx=2)
+        tk.Entry(row, textvariable=value_var, width=9, bg=BTN, fg=CREAM,
+                 insertbackground=CREAM, relief="flat", justify="center",
+                 font=(FONT, 9)).pack(side="left", padx=2)
+        farm_currency_vars[key] = (tracked_var, qty_var, value_var)
+
+    rates_row = tk.Frame(farm_frame, bg=PANEL)
+    rates_row.pack(fill="x", pady=(6, 2))
+    tk.Label(rates_row, text="1 Divine =", bg=PANEL, fg=GOLD,
+             font=(FONT, 9, "bold")).pack(side="left")
+    divine_chaos_var = tk.StringVar(value=str(settings.get("divine_in_chaos", "") or ""))
+    divine_exalted_var = tk.StringVar(value=str(settings.get("divine_in_exalted", "") or ""))
+    tk.Entry(rates_row, textvariable=divine_chaos_var, width=6, bg=BTN,
+             fg=CREAM, insertbackground=CREAM, relief="flat", justify="center",
+             font=(FONT, 9, "bold")).pack(side="left", padx=2)
+    tk.Label(rates_row, text="Chaos ·", bg=PANEL, fg=MUTED,
+             font=(FONT, 9)).pack(side="left")
+    tk.Entry(rates_row, textvariable=divine_exalted_var, width=6, bg=BTN,
+             fg=CREAM, insertbackground=CREAM, relief="flat", justify="center",
+             font=(FONT, 9, "bold")).pack(side="left", padx=2)
+    tk.Label(rates_row, text="Exalted", bg=PANEL, fg=MUTED,
+             font=(FONT, 9)).pack(side="left")
+    loot_row = tk.Frame(farm_frame, bg=PANEL)
+    loot_row.pack(fill="x", pady=2)
+    tk.Label(loot_row, text="Loot vendido (Div):", bg=PANEL, fg=MUTED,
+             font=(FONT, 9)).pack(side="left")
+    farm_loot_var = tk.StringVar(value="")
+    tk.Entry(loot_row, textvariable=farm_loot_var, width=7, bg=BTN, fg=CREAM,
+             insertbackground=CREAM, relief="flat", justify="center",
+             font=(FONT, 9, "bold")).pack(side="left", padx=3)
+    tk.Label(loot_row, text="Custo mapa (Div):", bg=PANEL, fg=MUTED,
+             font=(FONT, 9)).pack(side="left", padx=(6, 0))
+    farm_cost_var = tk.StringVar(value="")
+    tk.Entry(loot_row, textvariable=farm_cost_var, width=7, bg=BTN, fg=CREAM,
+             insertbackground=CREAM, relief="flat", justify="center",
+             font=(FONT, 9, "bold")).pack(side="left", padx=3)
+    farm_action_row = tk.Frame(farm_frame, bg=PANEL)
+    farm_action_row.pack(fill="x", pady=(4, 2))
+    farm_register_btn = tk.Button(farm_action_row, text="✔ Registrar mapa",
+                                  relief="flat", cursor="hand2", bg=GOLD,
+                                  fg="#14100a", activebackground=BTN_ACTIVE,
+                                  activeforeground="#ffffff",
+                                  font=(FONT, 11, "bold"), padx=10, pady=6)
+    farm_register_btn.pack(side="left", expand=True, fill="x", padx=2)
+    farm_undo_btn = tk.Button(farm_action_row, text="↩ Apagar último",
+                              relief="flat", cursor="hand2", bg=BTN, fg=GOLD,
+                              activebackground=BTN_ACTIVE,
+                              font=(FONT, 9, "bold"), padx=8, pady=6)
+    farm_undo_btn.pack(side="left", padx=2)
+
+    medias_frame = tk.Frame(farm_frame, bg=PANEL)
+    period_row = tk.Frame(medias_frame, bg=PANEL)
+    period_row.pack(fill="x", pady=(2, 4))
+    farm_period_btns = {}
+    for period in PERIODS:
+        _b = tk.Button(period_row, text=period.replace("Por hora (tudo)", "Tudo"),
+                       relief="flat", cursor="hand2",
+                       activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                       font=(FONT, 8, "bold"), padx=4, pady=4,
+                       command=lambda p=period: set_farm_period(p))
+        _b.pack(side="left", expand=True, fill="x", padx=2)
+        farm_period_btns[period] = _b
+    farm_stats_scroll = tk.Scrollbar(medias_frame, orient="vertical")
+    farm_stats_text = tk.Text(medias_frame, bg=PANEL, fg=CREAM, relief="flat",
+                              wrap="word", font=(FONT, 9), height=12,
+                              yscrollcommand=farm_stats_scroll.set,
+                              padx=6, pady=4)
+    farm_stats_scroll.configure(command=farm_stats_text.yview)
+    farm_stats_scroll.pack(side="right", fill="y")
+    farm_stats_text.pack(side="left", fill="both", expand=True)
+    farm_stats_text.configure(state="disabled")
+
+    def farm_currency_values():
+        return {key: parse_farm_number(vars_[2].get())
+                for key, vars_ in farm_currency_vars.items()
+                if parse_farm_number(vars_[2].get())}
+
+    def save_farm_currency_settings():
+        settings["farm_currencies"] = [key for key, vars_ in farm_currency_vars.items()
+                                       if vars_[0].get()]
+        settings["currency_values_divine"] = {
+            key: vars_[2].get() for key, vars_ in farm_currency_vars.items()
+            if vars_[2].get().strip() and key != "divine"}
+        settings["divine_in_chaos"] = divine_chaos_var.get()
+        settings["divine_in_exalted"] = divine_exalted_var.get()
+        save_settings(settings)
+
+    def draw_farm_stats():
+        for period, b in farm_period_btns.items():
+            active = state["farm_period"] == period
+            b.configure(bg=GOLD if active else BTN,
+                        fg="#14100a" if active else GOLD)
+        text = stats_texto(state["farm_entries"], state["farm_period"],
+                           currency_values=farm_currency_values(),
+                           divine_in_chaos=divine_chaos_var.get(),
+                           divine_in_exalted=divine_exalted_var.get())
+        farm_stats_text.configure(state="normal")
+        farm_stats_text.delete("1.0", "end")
+        farm_stats_text.insert("1.0", text)
+        farm_stats_text.configure(state="disabled")
+        farm_stats_text.yview_moveto(0)
+
+    def show_farm_view(view):
+        state["farm_view"] = view
+        for name, b in farm_sub_btns.items():
+            active = name == view
+            b.configure(bg=GOLD if active else BTN,
+                        fg="#14100a" if active else GOLD)
+        moedas_frame.pack_forget(); medias_frame.pack_forget()
+        if view == "medias":
+            medias_frame.pack(fill="both", expand=True, before=rates_row)
+            draw_farm_stats()
+        else:
+            moedas_frame.pack(fill="both", expand=True, before=rates_row)
+
+    def set_farm_period(period):
+        state["farm_period"] = period
+        settings["farm_period"] = period
+        save_settings(settings)
+        draw_farm_stats()
+
+    def timer_seconds():
+        elapsed = state["timer_elapsed"]
+        if state["timer_running"] and state["timer_started"]:
+            elapsed += time.time() - state["timer_started"]
+        return elapsed
+
+    def draw_timer():
+        timer_lbl.configure(text="⏱ " + format_duration(timer_seconds()))
+        timer_btn.configure(text="⏸ Pausar" if state["timer_running"]
+                            else "▶ Iniciar mapa")
+
+    def toggle_timer():
+        if state["timer_running"]:
+            state["timer_elapsed"] = timer_seconds()
+            state["timer_running"] = False
+            state["timer_started"] = None
+        else:
+            state["timer_started"] = time.time()
+            state["timer_running"] = True
+        draw_timer()
+
+    def reset_timer():
+        state["timer_running"] = False
+        state["timer_started"] = None
+        state["timer_elapsed"] = 0
+        farm_minutes_var.set("")
+        draw_timer()
+
+    def timer_tick():
+        if state["timer_running"]:
+            draw_timer()
+        root.after(1000, timer_tick)
+
+    timer_btn.configure(command=toggle_timer)
+    timer_reset_btn.configure(command=reset_timer)
+
+    def register_farm_map():
+        save_farm_currency_settings()
+        minutes = parse_farm_number(farm_minutes_var.get())
+        if not minutes:
+            minutes = timer_seconds() / 60.0
+        currencies = {key: vars_[1].get()
+                      for key, vars_ in farm_currency_vars.items()
+                      if vars_[0].get() and parse_farm_number(vars_[1].get())}
+        if not minutes and not currencies and not parse_farm_number(farm_loot_var.get()):
+            refresh("Calculadora: inicie o cronômetro ou digite minutos e a quantidade das moedas.")
+            return
+        entry = make_farm_entry(state["objective"], minutes=minutes,
+                                currencies=currencies,
+                                loot_divine=farm_loot_var.get(),
+                                cost_divine=farm_cost_var.get())
+        state["farm_entries"].append(entry)
+        if not os.environ.get("MESTRE_DEMO"):
+            save_log(state["farm_entries"])
+        for vars_ in farm_currency_vars.values():
+            vars_[1].set("")
+        farm_loot_var.set(""); farm_cost_var.set("")
+        reset_timer()
+        draw_farm_stats()
+        show_farm_view("medias")
+        refresh(f"✔ Mapa registrado: lucro convertido nas médias "
+                f"({len(state['farm_entries'])} mapa(s) no histórico).")
+
+    def undo_farm_map():
+        if not state["farm_entries"]:
+            refresh("Nenhum mapa registrado para apagar.")
+            return
+        state["farm_entries"].pop()
+        if not os.environ.get("MESTRE_DEMO"):
+            save_log(state["farm_entries"])
+        draw_farm_stats()
+        refresh("Último mapa apagado do histórico.")
+
+    farm_register_btn.configure(command=register_farm_map)
+    farm_undo_btn.configure(command=undo_farm_map)
+    show_farm_view("moedas")
+    root.after(1000, timer_tick)
 
     def make_rows(parent):
         made = []
@@ -3085,7 +3532,7 @@ def main():
         for n, b in tab_btns.items():
             b.configure(bg=TAB_ACTIVE if n == name else TAB_BG,
                         fg="#14100a" if n == name else CREAM)
-        for frame in (stones_frame, tablets_frame, options_frame, attr_box, single_frame, combo_frame, best_frame):
+        for frame in (stones_frame, tablets_frame, options_frame, attr_box, single_frame, combo_frame, best_frame, farm_frame):
             frame.pack_forget()
         stones_head.pack_forget()
         tablets_head.pack_forget()
@@ -3115,6 +3562,12 @@ def main():
             draw_best_combos()
             msg.configure(text=T("Melhores combinações de farm"))
             refresh("Combinacao meta de cada objetivo: pedra ideal + 3 tablets. O objetivo dos chips vem primeiro.")
+        elif name == "💰 Farm":
+            farm_frame.pack(fill="both", expand=True, pady=(6, 0), before=clear_row)
+            show_farm_view(state["farm_view"])
+            draw_timer()
+            msg.configure(text=T("Calculadora de farm no mapa"))
+            refresh("Moedas lucro: marque uma ou várias moedas, digite a quantidade farmada e registre o mapa.")
         elif name == "⚙ Opções":
             options_frame.pack(fill="x", before=clear_row)
             msg.configure(text=T("Opções do Mestre Farm"))
@@ -3317,7 +3770,7 @@ def main():
     def apply_language():
         lang = state["language"]
         for name, b in tab_btns.items():
-            label = {"🎯 Uma por uma": "🎯 Uma", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙"}.get(name, name)
+            label = {"🎯 Uma por uma": "🎯 Uma", "🧩 Combinação": "🧩 Combo", "⚙ Opções": "⚙", "💰 Farm": "💰 Farm", "🏆 Melhores": "🏆 Top", "🔍 Detalhe": "🔍 Det."}.get(name, name)
             b.configure(text=T(label))
         chips = OBJECTIVE_CHIPS_EN if lang == "en" else OBJECTIVE_CHIPS
         for label, objective in chips:
@@ -3447,6 +3900,27 @@ def main():
             show_tab("🧩 Combinação")
         if os.environ.get("MESTRE_DEMO_BEST"):
             show_tab("🏆 Melhores")
+        if os.environ.get("MESTRE_DEMO_FARM"):
+            state["farm_entries"] = [
+                make_farm_entry(OBJECTIVES[0], minutes=18,
+                                currencies={"divine": 2, "exalted": 24, "chaos": 80, "vaal": 3},
+                                loot_divine=0.5, cost_divine=0.2),
+                make_farm_entry(OBJECTIVES[0], minutes=22,
+                                currencies={"divine": 1, "exalted": 36, "chaos": 110, "regal": 8},
+                                loot_divine=0.8, cost_divine=0.2),
+            ]
+            for _key, _qty, _val in (("divine", "1", "1"), ("exalted", "18", "0.04"),
+                                     ("chaos", "65", "0.01"), ("vaal", "2", "0.05")):
+                farm_currency_vars[_key][0].set(True)
+                farm_currency_vars[_key][1].set(_qty)
+                farm_currency_vars[_key][2].set(_val)
+            divine_chaos_var.set("100"); divine_exalted_var.set("25")
+            farm_loot_var.set("0.6"); farm_cost_var.set("0.2")
+            state["timer_elapsed"] = 16 * 60 + 42
+            draw_timer()
+            show_tab("💰 Farm")
+            if os.environ.get("MESTRE_DEMO_FARM_MEDIAS"):
+                show_farm_view("medias")
         if os.environ.get("MESTRE_DEMO_POPUP"):
             toggle_panel(False)
             root.update_idletasks()
