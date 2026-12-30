@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.14 - Path of Exile 2
+Mestre Farm Overlay v1.15 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.14.0"
+APP_VERSION = "1.15.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -72,7 +72,14 @@ THEMES = {
         "score_fg": "#06150c", "ball": "#0a2a16"},
 }
 DEFAULT_THEME = "preto_amarelo"
-CHIP_COLORS = ["#f5b921", "#e5484d", "#30a46c", "#3e8ef7", "#8e6cc8"]
+CHIP_COLORS = ["#f5b921", "#e5484d", "#30a46c", "#3e8ef7", "#8e6cc8",
+               "#f76b15", "#12a594", "#e93d82", "#6e56cf", "#46a758"]
+# Todos os tipos de farm visiveis como chips (sem esconder no "+").
+OBJECTIVE_CHIPS = [("Moedas", OBJECTIVES[0]), ("Tablets venda", OBJECTIVES[1]),
+                   ("XP", OBJECTIVES[2]), ("Sustentar pedras", OBJECTIVES[3]),
+                   ("Itens raros", OBJECTIVES[4]), ("Únicos", OBJECTIVES[5]),
+                   ("Ritual", OBJECTIVES[6]), ("Fenda", OBJECTIVES[7]),
+                   ("Abismo", OBJECTIVES[8]), ("Delírio", OBJECTIVES[9])]
 LAYOUT = "C"  # grade de bolinhas + tablets embaixo, aprovado por Rafael
 
 
@@ -446,6 +453,18 @@ def is_tablet_text(raw):
     return has_header and has_uses
 
 
+def item_fingerprint(raw):
+    """Identidade do item copiado, ignorando espacos/caixa/ordem das linhas."""
+    lines = [" ".join(norm(line).split()) for line in (raw or "").splitlines()]
+    lines = [line for line in lines if line and set(line) != {"-"}]
+    return "\n".join(sorted(lines))
+
+
+def low_score_capture_indexes(ranked, threshold=50):
+    """Indices de captura das pedras com nota abaixo do limite."""
+    return [item["capture_index"] for item in ranked if item["score"] < threshold]
+
+
 class StoneCapture:
     """Registra itens copiados um a um ate completar a quantidade escolhida."""
 
@@ -471,18 +490,31 @@ class StoneCapture:
     def clear(self):
         self.raws = []
 
+    def index_of(self, raw):
+        fp = item_fingerprint(raw)
+        for idx, existing in enumerate(self.raws):
+            if item_fingerprint(existing) == fp:
+                return idx
+        return -1
+
+    def remove_indexes(self, indexes):
+        drop = set(indexes)
+        before = len(self.raws)
+        self.raws = [raw for idx, raw in enumerate(self.raws) if idx not in drop]
+        return before - len(self.raws)
+
     def add(self, raw):
         """Retorna: added/complete/duplicate/ignored/paused/full."""
         if self.paused:
             return "paused"
-        if self.complete:
-            return "full"
         valid = is_tablet_text(raw) if self.kind == "tablet" else is_waystone_text(raw)
         if not valid:
             return "ignored"
         raw = raw.strip()
-        if raw in self.raws:
+        if self.index_of(raw) >= 0:
             return "duplicate"
+        if self.complete:
+            return "full"
         self.raws.append(raw)
         return "complete" if self.complete else "added"
 
@@ -1455,6 +1487,7 @@ def tooltip_line(line):
 def main():
     import base64
     import tkinter as tk
+    from tkinter import messagebox
 
     _settings0 = load_settings()
     theme_name = os.environ.get("MESTRE_THEME") or _settings0.get("theme") or DEFAULT_THEME
@@ -1535,7 +1568,7 @@ def main():
     panel.overrideredirect(True)
     panel.attributes("-topmost", True)
     panel.configure(bg=BG, highlightbackground=BORDER, highlightthickness=1)
-    panel.geometry("460x776+116+20")
+    panel.geometry("460x812+116+20")
     panel.withdraw()
 
     bar = tk.Frame(panel, bg=BAR)
@@ -1588,39 +1621,23 @@ def main():
                    font=(FONT, 11, "bold"))
     msg.pack(fill="x")
 
-    # Chips de tipo de farm visiveis (mockup compacto); "+" guarda os demais.
+    # Todos os tipos de farm visiveis como chips, em duas fileiras.
     tk.Label(content, text="TIPO DE FARM / OBJETIVO", bg=BG, fg=GOLD,
              anchor="w", font=(FONT, 9, "bold")).pack(fill="x", pady=(6, 2))
-    obj_row = tk.Frame(content, bg=BG)
-    obj_row.pack(fill="x")
     objective_var = tk.StringVar(value=state["objective"])
-    chip_defs = [("Moedas", OBJECTIVES[0]), ("Itens raros", OBJECTIVES[4]),
-                 ("Únicos", OBJECTIVES[5]), ("Ritual", OBJECTIVES[6]),
-                 ("Fenda", OBJECTIVES[7])]
     chip_btns = {}
     chip_colors = {}
-    for _i, (label, objective) in enumerate(chip_defs):
+    for _i, (label, objective) in enumerate(OBJECTIVE_CHIPS):
+        if _i % 5 == 0:
+            obj_row = tk.Frame(content, bg=BG)
+            obj_row.pack(fill="x", pady=(0, 4))
         chip_colors[objective] = CHIP_COLORS[_i % len(CHIP_COLORS)]
         b = tk.Button(obj_row, text=label, relief="flat", cursor="hand2",
                       activebackground=BTN_ACTIVE, activeforeground="#ffffff",
-                      font=(FONT, 10, "bold"), padx=9, pady=4,
+                      font=(FONT, 9, "bold"), padx=6, pady=4,
                       command=lambda o=objective: objective_var.set(o))
-        b.pack(side="left", padx=(0, 5))
+        b.pack(side="left", expand=True, fill="x", padx=(0 if _i % 5 == 0 else 4, 0))
         chip_btns[objective] = b
-    more_btn = tk.Menubutton(obj_row, text="+", relief="flat", cursor="hand2",
-                             bg=BTN, fg=GOLD, activebackground=BTN_ACTIVE,
-                             activeforeground="#ffffff",
-                             font=(FONT, 11, "bold"), padx=9, pady=3)
-    more_menu = tk.Menu(more_btn, tearoff=0, bg=TAB_BG, fg=CREAM,
-                        activebackground=TAB_ACTIVE, activeforeground="#ffffff",
-                        font=(FONT, 10))
-    for objective in OBJECTIVES:
-        if objective not in chip_btns:
-            more_menu.add_command(
-                label=objective,
-                command=lambda o=objective: objective_var.set(o))
-    more_btn.configure(menu=more_menu)
-    more_btn.pack(side="left")
 
     def draw_chips():
         for objective, b in chip_btns.items():
@@ -1628,9 +1645,6 @@ def main():
             color = chip_colors.get(objective, GOLD)
             b.configure(bg=color if active else BTN,
                         fg="#14100a" if active else color)
-        more_active = objective_var.get() not in chip_btns
-        more_btn.configure(bg=TAB_ACTIVE if more_active else BTN,
-                           fg="#ffffff" if more_active else GOLD)
 
     draw_chips()
 
@@ -2290,12 +2304,13 @@ def main():
         if result == "ignored":
             return
         if result == "duplicate":
-            idx = capture.raws.index(raw.strip())
+            idx = capture.index_of(raw)
             refresh()
             show_attrs(idx)
             item = ranked_item(idx)
-            refresh(f"Essa pedra já está na lista: {item['position']}ª, nota "
-                    f"{item['score']}/100 ({capture.count}/{SLOTS}). Copie a próxima.")
+            refresh(f"⚠ Pedra duplicada ignorada: já está na lista como "
+                    f"{item['position']}ª, nota {item['score']}/100 "
+                    f"({capture.count}/{SLOTS}). Copie outra.")
             return
         if result == "full":
             refresh(f"As {SLOTS} bolinhas já estão cheias. Limpe para recomeçar.")
@@ -2307,6 +2322,21 @@ def main():
         if result == "complete":
             refresh(f"✅ {SLOTS}/{SLOTS} pedras. Melhor: a 1ª bolinha "
                     f"(nota {state['ranked'][0]['score']}/100) para {state['objective']}.")
+            low = low_score_capture_indexes(state["ranked"], 50)
+            if low:
+                panel.lift()
+                if messagebox.askyesno(
+                        "Remover pedras fracas?",
+                        f"Você completou {SLOTS} pedras e {len(low)} está(ão) "
+                        f"com nota abaixo de 50 para {state['objective']}.\n\n"
+                        "Quer remover só essas e liberar os espaços para "
+                        "inserir pedras novas?",
+                        parent=panel):
+                    removed = capture.remove_indexes(low)
+                    refresh()
+                    refresh(f"Removi {removed} pedra(s) abaixo de 50. "
+                            f"Faltam {SLOTS - capture.count} espaço(s): copie "
+                            "as pedras novas com Ctrl+C.")
         else:
             refresh(f"✔ Pedra registrada: {item['position']}ª de {capture.count}, "
                     f"nota {item['score']}/100 para {state['objective']}. "
@@ -2317,11 +2347,12 @@ def main():
         if result == "ignored":
             return
         if result == "duplicate":
-            idx = capture_tablets.raws.index(raw.strip())
+            idx = capture_tablets.index_of(raw)
             refresh(); show_tablet_attrs(idx)
             item = ranked_tablet(idx)
-            refresh(f"Essa tablet já está na lista: {item['position']}ª, nota "
-                    f"{item['score']}/100. Copie a próxima.")
+            refresh(f"⚠ Tablet duplicada ignorada: já está na lista como "
+                    f"{item['position']}ª, nota {item['score']}/100 "
+                    f"({capture_tablets.count}/{SLOTS}). Copie outra.")
             return
         if result == "full":
             refresh(f"As {SLOTS} tablets já estão cheias. Limpe para recomeçar.")

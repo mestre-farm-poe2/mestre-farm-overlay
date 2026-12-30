@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.14 - Path of Exile 2
+MESTRE FARM OVERLAY v1.15 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -8,11 +8,15 @@ COMO ABRIR
 
 COMO USAR
 - Clique no icone pequeno sobre o jogo para abrir a telinha (arraste para mover).
-- Escolha o tipo de farm nos chips (Moedas, Itens raros, Unicos, Ritual, Fenda, +).
+- Escolha o tipo de farm nos chips: todos visiveis (Moedas, Tablets venda, XP,
+  Sustentar pedras, Itens raros, Unicos, Ritual, Fenda, Abismo, Delirio).
 - Ctrl+C em cada pedra da bag: ela preenche uma das 10 bolinhas, ja ordenada
   da melhor para a pior, com nota e cor.
 - Ctrl+C nas tablets: ele ordena as melhores e indica em qual pedra cada uma vai.
 - Mouse sobre a bolinha: parametros. Clique: motivos e cuidados.
+- Pedra/tablet repetida e ignorada com aviso de duplicada.
+- Ao completar 10 pedras, ele pergunta se quer remover as com nota abaixo
+  de 50 para liberar espacos e inserir novas.
 - Limpar / recomecar: zera para a proxima leva (pode recopiar as mesmas pedras).
 - Fechar: botao X no canto da telinha ou clique direito no icone -> Sair.
 

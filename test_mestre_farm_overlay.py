@@ -347,7 +347,7 @@ from mestre_farm_overlay import (APP_VERSION, parse_version, is_newer_version,
                                 check_for_update, apply_update_zip)
 assert parse_version("v1.13.0") == (1, 13, 0)
 assert parse_version("1.9") == (1, 9, 0)
-assert is_newer_version("v1.15.0") and not is_newer_version(APP_VERSION)
+assert is_newer_version("v1.16.0") and not is_newer_version(APP_VERSION)
 assert not is_newer_version("v1.12.9") and not is_newer_version("lixo")
 _rel = {"tag_name": "v9.9.9", "body": "novidades", "assets": [
     {"name": "completo.zip", "browser_download_url": "https://x/completo.zip"},
@@ -383,6 +383,26 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.14.0"
+assert APP_VERSION == "1.15.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
+
+# --- v1.15: todos os tipos de farm visiveis como chips ---
+from mestre_farm_overlay import OBJECTIVES, OBJECTIVE_CHIPS
+assert [o for _l, o in OBJECTIVE_CHIPS] == OBJECTIVES
+assert len(OBJECTIVE_CHIPS) == 10
+print("CHIPS TODOS OS OBJETIVOS OK", [l for l, _o in OBJECTIVE_CHIPS])
+
+# --- v1.15: duplicadas e remover abaixo de 50 ---
+from mestre_farm_overlay import StoneCapture, item_fingerprint, low_score_capture_indexes
+_cap = StoneCapture(10)
+assert _cap.add(WAYSTONE_EN) == "added"
+assert _cap.add(WAYSTONE_EN.replace("Abandoned Bearings", "  Abandoned   Bearings  ")) == "duplicate"
+assert _cap.count == 1 and _cap.index_of(WAYSTONE_EN) == 0
+assert item_fingerprint("A\nB") == item_fingerprint("b \n a")
+_ranked_fake = [{"capture_index": 0, "score": 82}, {"capture_index": 1, "score": 49},
+                {"capture_index": 2, "score": 50}, {"capture_index": 3, "score": 1}]
+assert low_score_capture_indexes(_ranked_fake) == [1, 3]
+_cap2 = StoneCapture(10); _cap2.raws = ["a", "b", "c", "d"]
+assert _cap2.remove_indexes([1, 3]) == 2 and _cap2.raws == ["a", "c"]
+print("DUPLICADA IGNORADA + REMOVER ABAIXO DE 50 OK")
