@@ -20,11 +20,13 @@ primeiro conforme o seu objetivo de farm.
 4. Escolha o **tipo de farm** nos chips (todos visíveis) e o **modo**:
    **🎯 Uma por uma** ou **● 10 pedras**.
 5. No modo **uma por uma**, cada **Ctrl+C** numa pedra/tablet mostra a nota
-   em tamanho normal e, ao lado, nome, veredito **BOA** (50 ou mais —
-   separa do lado das boas na bag) ou **RUIM** (abaixo de 50 — joga pra
-   esquerda da bag), com legenda explicando por que e quão boa ela é para
+   em tamanho normal e, ao lado, nome, veredito **BOA** ou **RUIM**, com
+   legenda indicando que **acima de 50 as taxas/chances são melhores** e
+   explicando por que e quão boa ela é para
    o objetivo escolhido. No modo **10 pedras**, cada pedra entra já
    ordenada da melhor para a pior.
+   Cores da nota: **vermelho** abaixo de 50, **amarelo** de 50 a 59,
+   **intermediária** de 60 a 69 e **verde** de 70 para cima.
 6. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
    melhores e indica **em qual pedra cada tablet combina**.
 7. Passe o mouse numa pedra para ver os parâmetros; clique para motivos

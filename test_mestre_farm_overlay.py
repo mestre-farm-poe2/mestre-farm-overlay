@@ -248,7 +248,7 @@ print("10 PEDRAS + TOOLTIP OK")
 
 # --- v1.9: ranking por objetivo, de cima pra baixo, com cores ---
 from mestre_farm_overlay import rank_stones, score_color, SCORE_COLORS
-assert score_color(85)[0] == "verde" and score_color(60)[0] == "amarelo"
+assert score_color(85)[0] == "verde" and score_color(60)[0] == "intermediaria"
 assert score_color(30)[0] == "vermelho"
 assert score_color(90, "NÃO RODAR / MUITO PERIGOSA")[0] == "vermelho"
 _raws = [WAYSTONE_DANGER, WAYSTONE_PT, WAYSTONE_EN]
@@ -460,15 +460,17 @@ _boa = single_verdict({"kind": "waystone", "score": 82,
                        "reasons": ["raridade de itens +45%"], "warnings": []},
                       OBJECTIVES[0])
 assert _boa["good"] and _boa["quality"] == "muito boa"
-assert "BOA" in _boa["headline"] and "boas" in _boa["direction"]
-assert "acima de 50" in _boa["legend"] and "raridade" in _boa["legend"]
+assert "BOA" in _boa["headline"] and "taxas/chances melhores" in _boa["direction"]
+assert "Acima de 50, as taxas/chances são melhores" in _boa["legend"]
+assert "raridade" in _boa["legend"]
 assert OBJECTIVES[0] in _boa["legend"]
 _ruim = single_verdict({"kind": "tablet", "score": 32, "reasons": [],
                         "warnings": ["poucos mods de recompensa para esse farm"]},
                        OBJECTIVES[6])
 assert not _ruim["good"] and _ruim["quality"] == "ruim"
-assert "RUIM" in _ruim["headline"] and "esquerda" in _ruim["direction"]
-assert "abaixo de 50" in _ruim["legend"] and "poucos mods" in _ruim["legend"]
+assert "RUIM" in _ruim["headline"] and "taxas/chances piores" in _ruim["direction"]
+assert "Abaixo de 50, as taxas/chances são piores" in _ruim["legend"]
+assert "poucos mods" in _ruim["legend"]
 assert single_verdict({"score": 50, "reasons": [], "warnings": []},
                       OBJECTIVES[0])["good"]
 assert not single_verdict({"score": 49, "reasons": [], "warnings": []},
@@ -484,3 +486,41 @@ for _fn in ("mestre_farm_overlay.py", "README.md", "LEIA-ME.txt",
     assert "bolin" + "ha" not in _src.lower(), _fn
 assert "● 10 pedras" in open("mestre_farm_overlay.py", encoding="utf-8").read()
 print("NOME 10 PEDRAS OK")
+
+
+# --- v1.17: legenda sem separar para o lado + cores por faixa ---
+from mestre_farm_overlay import score_color
+assert score_color(49)[0] == "vermelho"
+assert score_color(50)[0] == "amarelo" and score_color(59)[0] == "amarelo"
+assert score_color(60)[0] == "intermediaria"
+assert score_color(69)[0] == "intermediaria"
+assert score_color(70)[0] == "verde" and score_color(100)[0] == "verde"
+assert score_color(90, "NÃO RODAR / MUITO PERIGOSA")[0] == "vermelho"
+for _fn in ("mestre_farm_overlay.py", "README.md", "LEIA-ME.txt"):
+    _src = open(_fn, encoding="utf-8").read().lower()
+    assert "separa do lado" not in _src, _fn
+    assert "esquerda da bag" not in _src, _fn
+print("LEGENDA TAXAS/CHANCES + CORES POR FAIXA OK")
+
+# --- v1.17: tablets PT/EN capturam e ranqueiam ---
+from mestre_farm_overlay import rank_tablets as _rank_tablets
+_tablet_cases = [
+    ("Item Class: Tablets\nRarity: Rare\nIrradiated Tablet\n--------\n10 uses remaining\n", "irradiated"),
+    ("Classe do Item: Tábuas\nRaridade: Raro\nTábua Irradiada\n--------\n10 usos restantes\n", "irradiated"),
+    ("Item Class: Tablets\nRarity: Rare\nRitual Tablet\n--------\n10 uses remaining\n", "ritual"),
+    ("Classe do Item: Tábuas\nRaridade: Raro\nLegendary Summons\nRitual Tablet\n--------\nTÁBUA\nAdiciona Altares Ritualísticos a um Mapa\nRestam 10 utilizações\n", "ritual"),
+    ("Item Class: Tablets\nRarity: Rare\nBreach Tablet\n--------\n9 uses remaining\n", "breach"),
+    ("Classe do Item: Tábuas\nRaridade: Raro\nTábua da Fenda\n--------\nRestam 9 utilizações\n", "breach"),
+    ("Item Class: Tablets\nRarity: Rare\nAbyss Tablet\n--------\n8 uses remaining\n", "abyss"),
+    ("Classe do Item: Tábuas\nRaridade: Raro\nTábua Abissal\n--------\n8 utilizações restantes\n", "abyss"),
+    ("Item Class: Tablets\nRarity: Rare\nDelirium Tablet\n--------\n7 uses remaining\n", "delirium"),
+    ("Classe do Item: Tábuas\nRaridade: Raro\nTábua do Delírio\n--------\n7 usos restantes\n", "delirium"),
+]
+_cap_tablets = StoneCapture(10, kind="tablet")
+for _raw, _key in _tablet_cases:
+    _item = analyze_item(_raw, OBJECTIVES[0])
+    assert is_tablet_text(_raw) and _item["tablet_key"] == _key, (_raw, _item)
+    assert _cap_tablets.add(_raw) in ("added", "complete")
+assert _cap_tablets.count == 10
+assert len(_rank_tablets(_cap_tablets.raws, OBJECTIVES[0])) == 10
+print("TABLETS PT/EN CAPTURA + RANKING OK")

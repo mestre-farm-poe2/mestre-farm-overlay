@@ -479,7 +479,7 @@ VIEW_MODES = ["uma", "dez"]
 
 
 def single_verdict(item, objective):
-    """Modo uma por uma: boa/ruim pelo corte de 50, para organizar a bag.
+    """Modo uma por uma: boa/ruim pelo corte de 50.
 
     Devolve veredito, qualidade para o objetivo e a legenda (por que e
     boa/ruim), montada dos motivos/cuidados que o motor ja calculou.
@@ -501,19 +501,21 @@ def single_verdict(item, objective):
     warnings = [pt(w) for w in item.get("warnings", [])[:3]]
     if good:
         headline = "✅ BOA"
-        direction = "➡ separa do lado das boas na bag"
+        direction = "Acima de 50: taxas/chances melhores para esse objetivo"
         why = ("; ".join(reasons) if reasons else
                "passou do corte de 50 para esse objetivo")
-        legend = (f"Para {objective}: {quality} ({score}/100, acima de 50). "
+        legend = (f"Para {objective}: {quality} ({score}/100). "
+                  "Acima de 50, as taxas/chances são melhores. "
                   f"Por que é boa: {why}.")
         if warnings:
             legend += " Cuidado: " + "; ".join(warnings) + "."
     else:
         headline = "❌ RUIM"
-        direction = "⬅ joga pra esquerda da bag (ruins)"
+        direction = "Abaixo de 50: taxas/chances piores para esse objetivo"
         why = ("; ".join(warnings) if warnings else
                "não passou do corte de 50 para esse objetivo")
-        legend = (f"Para {objective}: {quality} ({score}/100, abaixo de 50). "
+        legend = (f"Para {objective}: {quality} ({score}/100). "
+                  "Abaixo de 50, as taxas/chances são piores. "
                   f"Por que é ruim: {why}.")
         if reasons:
             legend += " A favor: " + "; ".join(reasons) + "."
@@ -637,15 +639,19 @@ def capture_ranking_texto(items, objective):
     return "\n".join(lines)
 
 
-SCORE_COLORS = {"verde": "#7fc96b", "amarelo": "#e8c84a", "vermelho": "#e06c5a"}
+SCORE_COLORS = {"verde": "#7fc96b", "intermediaria": "#a8c256",
+                "amarelo": "#e8c84a", "vermelho": "#e06c5a"}
 
 
 def score_color(score, verdict=""):
-    """Cor da qualidade: verde melhor, amarelo médio, vermelho pior/perigosa."""
+    """Cor por faixa: <50 vermelho, 50-59 amarelo, 60-69 intermediária,
+    70+ verde (melhor). Muito perigosa é sempre vermelho."""
     if "MUITO PERIGOSA" in (verdict or "") or score < 50:
         return "vermelho", SCORE_COLORS["vermelho"]
     if score >= 70:
         return "verde", SCORE_COLORS["verde"]
+    if score >= 60:
+        return "intermediaria", SCORE_COLORS["intermediaria"]
     return "amarelo", SCORE_COLORS["amarelo"]
 
 
@@ -1558,6 +1564,7 @@ def main():
     ACCENT_LIGHT, TIP_BG = THEME["accent_light"], THEME["tip"]
     ROW_SEL, SCORE_FG, BALL_BG = THEME["row_sel"], THEME["score_fg"], THEME["ball"]
     GREEN, AMBER, RED = "#7fc96b", "#e8c84a", "#e06c5a"
+    INTERMEDIATE = SCORE_COLORS["intermediaria"]
     FONT = "Segoe UI"
     KEY = "#010203"  # cor-chave de transparencia no Windows
     SLOTS = 10
@@ -1707,7 +1714,7 @@ def main():
 
     draw_chips()
 
-    # Modo de visualizacao: uma por uma (organizar a bag) ou 10 pedras.
+    # Modo de visualizacao: uma por uma ou 10 pedras.
     mode_row = tk.Frame(content, bg=BG)
     mode_row.pack(fill="x", pady=(2, 0))
     tk.Label(mode_row, text="MODO", bg=BG, fg=GOLD, font=(FONT, 9, "bold"),
@@ -1781,7 +1788,7 @@ def main():
     single_legend.pack(fill="x", pady=(4, 0))
     single_next = tk.Label(single_frame, bg=PANEL, fg=MUTED, anchor="w",
                            justify="left", wraplength=410, font=(FONT, 10),
-                           text="Organizou na bag? Copie a próxima com Ctrl+C.")
+                           text="Copie a próxima pedra ou tablet com Ctrl+C.")
     single_next.pack(fill="x", pady=(8, 0))
 
     def make_rows(parent):
@@ -1842,6 +1849,8 @@ def main():
     attr_text.tag_configure("muted", foreground=MUTED)
     attr_text.tag_configure("verde", foreground=GREEN, font=(FONT, 11, "bold"))
     attr_text.tag_configure("amarelo", foreground=AMBER, font=(FONT, 11, "bold"))
+    attr_text.tag_configure("intermediaria", foreground=INTERMEDIATE,
+                            font=(FONT, 11, "bold"))
     attr_text.tag_configure("vermelho", foreground=RED, font=(FONT, 11, "bold"))
 
     # Botao Limpar pequeno, clean e arredondado (pilula), so icone + nome.
@@ -2405,15 +2414,14 @@ def main():
             single_headline.configure(text="", fg=MUTED)
             single_direction.configure(text="", fg=MUTED)
             single_legend.configure(
-                text=f"Para {state['objective']}: nota 50 ou mais é boa "
-                     "(separa do lado das boas); abaixo de 50 é ruim "
-                     "(joga pra esquerda da bag).")
+                text=f"Para {state['objective']}: acima de 50, as "
+                     "taxas/chances são melhores; abaixo de 50, são piores.")
             single_gauge.delete("all")
             return
         item = analyze_item(last["raw"], state["objective"], state["profile"],
                             state["archetype"])
         v = single_verdict(item, state["objective"])
-        color = GREEN if v["good"] else RED
+        color = score_color(v["score"], item.get("verdict", ""))[1]
         single_score.configure(text=f"{v['score']}", bg=color, fg=SCORE_FG)
         single_name.configure(text=item["title"])
         single_headline.configure(
@@ -2452,8 +2460,8 @@ def main():
         draw_mode_btns()
         if mode == "uma":
             show_tab("🎯 Uma por uma")
-            refresh("Modo uma por uma: cada Ctrl+C mostra a nota e se é boa "
-                    "(50+) ou ruim (abaixo de 50) para organizar a bag.")
+            refresh("Modo uma por uma: cada Ctrl+C mostra a nota; acima de "
+                    "50, as taxas/chances são melhores.")
         else:
             show_tab("◆ Pedras")
             refresh("Modo 10 pedras: ordenadas, melhor primeiro.")
@@ -2470,9 +2478,9 @@ def main():
         if name == "🎯 Uma por uma":
             single_frame.pack(fill="x", pady=(6, 0), before=clear_row)
             draw_single()
-            msg.configure(text="Uma por uma: copie, veja a nota e organize na bag")
-            refresh("50 ou mais: boa, separa do lado das boas. Abaixo de 50: "
-                    "ruim, joga pra esquerda da bag.")
+            msg.configure(text="Uma por uma: copie e veja a nota")
+            refresh("Acima de 50: taxas/chances melhores. Abaixo de 50: "
+                    "taxas/chances piores.")
         elif name == "▦ Tablets":
             # todas as 10 tablets, ordenadas, com a pedra indicada
             tablets_head.pack(fill="x", pady=(6, 2), before=clear_row)

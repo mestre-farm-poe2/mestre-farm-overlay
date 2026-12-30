@@ -11,11 +11,13 @@ COMO USAR
 - Escolha o tipo de farm nos chips: todos visiveis (Moedas, Tablets venda, XP,
   Sustentar pedras, Itens raros, Unicos, Ritual, Fenda, Abismo, Delirio).
 - Modo Uma por uma: Ctrl+C numa pedra/tablet mostra a nota em tamanho normal,
-  ao lado o nome, se e BOA (50 ou mais, separa do lado das boas) ou RUIM
-  (abaixo de 50, joga pra esquerda da bag) e a legenda de por que, para o
+  ao lado o nome, se e BOA ou RUIM, e a legenda indicando que acima de 50
+  as taxas/chances sao melhores e por que, para o
   objetivo escolhido. Ideal para organizar a bag uma por uma.
 - Modo 10 pedras: Ctrl+C em cada pedra registra uma das 10 pedras, ja
   ordenada da melhor para a pior, com nota e cor.
+- Cores da nota: vermelho abaixo de 50, amarelo de 50 a 59, intermediaria
+  de 60 a 69 e verde de 70 para cima.
 - Ctrl+C nas tablets: ele ordena as melhores e indica em qual pedra cada uma vai.
 - Mouse sobre a pedra: parametros. Clique: motivos e cuidados.
 - Pedra/tablet repetida e ignorada com aviso de duplicada.
