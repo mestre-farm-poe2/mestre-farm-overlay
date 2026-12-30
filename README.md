@@ -36,7 +36,10 @@ primeiro conforme o seu objetivo de farm.
 6. Na aba **🧩 Combinação** (embaixo), o botão **Gerar melhor
    combinação** monta a melhor pedra + tablets entre as copiadas para o
    objetivo escolhido, com as **tablets meta mais usadas pela
-   comunidade** para esse objetivo.
+   comunidade** para esse objetivo. Se a pedra estiver abaixo de
+   50, ele avisa **pedra fraca**, mostra o que falta e manda trocar/
+   rerrolar antes de gastar tablet boa. Em **⚙ Opções** dá para trocar
+   o **idioma Português/English (PT/EN)**, salvo entre aberturas.
 7. Depois copie até **10 tablets** do mesmo jeito: o programa ordena as
    melhores e indica **em qual pedra cada tablet combina**.
 8. Passe o mouse numa pedra para ver os parâmetros; clique para motivos

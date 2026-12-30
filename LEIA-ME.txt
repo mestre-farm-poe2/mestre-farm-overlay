@@ -1,4 +1,4 @@
-MESTRE FARM OVERLAY v1.21 - Path of Exile 2
+MESTRE FARM OVERLAY v1.22 - Path of Exile 2
 ==========================================
 
 COMO ABRIR
@@ -26,6 +26,9 @@ COMO USAR
 - Aba Combinacao (embaixo): botao "Gerar melhor combinacao" monta a melhor
   pedra + tablets entre as copiadas para o objetivo escolhido,
   com as tablets meta mais usadas pela comunidade para esse objetivo.
+  Pedra abaixo de 50: avisa PEDRA FRACA, mostra o que falta e manda
+  trocar/rerrolar antes de gastar tablet boa.
+- Idioma: em Opcoes, botoes Portugues / English (PT/EN), salvo entre aberturas.
 - Ctrl+C nas tablets: ele ordena as melhores e indica em qual pedra cada uma vai.
 - Mouse sobre a pedra: parametros. Clique: motivos e cuidados.
 - Pedra/tablet repetida e ignorada com aviso de duplicada.

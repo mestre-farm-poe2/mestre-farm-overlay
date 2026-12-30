@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Mestre Farm Overlay v1.21 - Path of Exile 2
+Mestre Farm Overlay v1.22 - Path of Exile 2
 Overlay simples para analisar pedras-guia (Waystones) e tablets de farming.
 
 Seguranca da conta:
@@ -48,7 +48,7 @@ PROFILES = ["Normal", "Cauteloso", "Forte (aceita 6 mods)"]
 PERIODS = ["Por hora (tudo)", "Última hora", "Hoje", "Últimos 10 mapas"]
 ARCHETYPES = ["Genérico", "Vida / Armadura", "ES / Inoculação do Caos", "Evasão", "Corpo a corpo"]
 SETTINGS_PATH = os.path.join(APP_DIR, "settings.json")
-APP_VERSION = "1.21.0"
+APP_VERSION = "1.22.0"
 GITHUB_REPO = "mestre-farm-poe2/mestre-farm-overlay"
 GITHUB_RELEASES_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -80,6 +80,107 @@ OBJECTIVE_CHIPS = [("Moedas", OBJECTIVES[0]), ("Tablets venda", OBJECTIVES[1]),
                    ("Itens raros", OBJECTIVES[4]), ("Únicos", OBJECTIVES[5]),
                    ("Ritual", OBJECTIVES[6]), ("Fenda", OBJECTIVES[7]),
                    ("Abismo", OBJECTIVES[8]), ("Delírio", OBJECTIVES[9])]
+LANGUAGES = ("pt", "en")
+OBJECTIVES_EN = ["Currency (Divine/Chaos/Exalted)", "Tablets to sell",
+                 "XP / leveling", "Sustain waystones", "Rare items to sell",
+                 "Rare uniques (Headhunter/Mageblood)",
+                 "Ritual altars (tribute/omens)", "Breach", "Abyss",
+                 "Delirium"]
+OBJECTIVE_CHIPS_EN = [("Currency", OBJECTIVES[0]), ("Sell tablets", OBJECTIVES[1]),
+                      ("XP", OBJECTIVES[2]), ("Sustain stones", OBJECTIVES[3]),
+                      ("Rare items", OBJECTIVES[4]), ("Uniques", OBJECTIVES[5]),
+                      ("Ritual", OBJECTIVES[6]), ("Breach", OBJECTIVES[7]),
+                      ("Abyss", OBJECTIVES[8]), ("Delirium", OBJECTIVES[9])]
+
+def objective_text(objective, language="pt"):
+    if language == "en" and objective in OBJECTIVES:
+        return OBJECTIVES_EN[OBJECTIVES.index(objective)]
+    return objective
+
+_EN_EXACT = {
+ "🎯 Uma": "🎯 One", "◆ Pedras": "◆ Stones", "🧩 Combinação": "🧩 Combination",
+ "🔍 Detalhe": "🔍 Detail", "⚙ Opções": "⚙ Options", "⬆ Atualizar": "⬆ Update",
+ "TIPO DE FARM / OBJETIVO": "FARM TYPE / OBJECTIVE", "MODO": "MODE",
+ "🎯 Uma por uma": "🎯 One by one", "● 10 pedras": "● 10 stones",
+ "Copie as pedras que você tem na sua bag": "Copy the waystones in your bag",
+ "Copie as tablets que você tem na sua bag": "Copy the tablets in your bag",
+ "Ctrl+C numa pedra: ela entra já ordenada.": "Ctrl+C a waystone: it is added already ranked.",
+ "aguardando": "waiting", "— aguardando Ctrl+C —": "— waiting for Ctrl+C —",
+ "Copie uma pedra ou tablet com Ctrl+C": "Copy a waystone or tablet with Ctrl+C",
+ "Copie a próxima pedra ou tablet com Ctrl+C.": "Copy the next waystone or tablet with Ctrl+C.",
+ "🧩 Gerar melhor combinação": "🧩 Generate best combination",
+ "Perfil de risco:": "Risk profile:", "Tipo de personagem:": "Character type:",
+ "Idioma / Language:": "Language / Idioma:",
+ "Pausar captura automática (Ctrl+C)": "Pause automatic capture (Ctrl+C)",
+ "↻  Verificar atualizações": "↻  Check for updates",
+ "✕  Sair do aplicativo": "✕  Exit app", "↻  Limpar": "↻  Clear",
+ "RODAR": "RUN", "RODAR COM CUIDADO": "RUN WITH CARE",
+ "FRACA — GUARDAR/RERROLAR": "WEAK — KEEP/REROLL",
+ "NÃO RODAR — VENDER/RERROLAR": "DON'T RUN — SELL/REROLL",
+ "NÃO RODAR / MUITO PERIGOSA": "DON'T RUN / VERY DANGEROUS",
+ "Uma por uma: copie e veja a nota": "One by one: copy and see the score",
+ "Melhores tablets para a pedra desejada": "Best tablets for the desired waystone",
+ "Opções do Mestre Farm": "Mestre Farm options",
+ "Detalhe da pedra/tablet selecionada": "Selected waystone/tablet detail",
+ "Perfil e tipo de personagem ajustam o peso do perigo no ranking.":
+ "Risk profile and character type adjust how much danger weighs in the ranking.",
+}
+_EN_PARTS = [
+ ("⚠ PEDRA FRACA — NÃO É UMA BOA COMBINAÇÃO", "⚠ WEAK WAYSTONE — NOT A GOOD COMBINATION"),
+ ("★ MELHOR COMBINAÇÃO", "★ BEST COMBINATION"),
+ ("Troque ou rerrole a pedra antes de gastar tablet boa nela: tablet forte não salva pedra fraca.",
+  "Replace or reroll the waystone before spending a good tablet on it: a strong tablet cannot save a weak waystone."),
+ ("O que falta nela:", "What it is missing:"),
+ ("Copie outra pedra com Ctrl+C (nota 50+) e gere de novo.",
+  "Copy another waystone with Ctrl+C (score 50+) and generate again."),
+ ("Melhores tablets para essa pedra:", "Best tablets for this waystone:"),
+ ("Tablets copiadas (guarde para uma pedra melhor):", "Copied tablets (save them for a better waystone):"),
+ ("Tablets: nenhuma copiada ainda — copie com Ctrl+C para completar a combinação.",
+  "Tablets: none copied yet — copy with Ctrl+C to complete the combination."),
+ ("Meta da comunidade para esse objetivo:", "Community meta for this objective:"),
+ ("Pedra desejada:", "Desired waystone:"), ("abaixo de 50; abre", "below 50; opens"),
+ ("tablet(s))", "tablet(s))"), ("nota", "score"), ("Para:", "For:"),
+ ("Obs.:", "Notes:"), ("Acima de 50: taxas/chances melhores para esse objetivo",
+  "Above 50: better rates/chances for this objective"),
+ ("Abaixo de 50: taxas/chances piores para esse objetivo",
+  "Below 50: worse rates/chances for this objective"),
+ ("✅ BOA", "✅ GOOD"), ("❌ RUIM", "❌ BAD"),
+ ("excelente", "excellent"), ("muito boa", "very good"), ("boa para o objetivo", "good for the objective"),
+ ("fraca para o objetivo", "weak for the objective"), ("ruim para o objetivo", "bad for the objective"),
+ ("para o objetivo", "for the objective"), ("Por que é boa:", "Why it is good:"),
+ ("Por que é ruim:", "Why it is bad:"), ("Cuidado:", "Careful:"),
+ ("Acima de 50, as taxas/chances são melhores.", "Above 50, rates/chances are better."),
+ ("Abaixo de 50, as taxas/chances são piores.", "Below 50, rates/chances are worse."),
+ ("10 PEDRAS — melhor → pior (esq. p/ dir., cima p/ baixo)",
+  "10 WAYSTONES — best → worst (left to right, top to bottom)"),
+ ("TABLETS — melhores primeiro, com a pedra indicada",
+  "TABLETS — best first, with the suggested waystone"),
+ ("pedras", "stones"), ("pedra", "waystone"), ("Pedra-guia nível", "Waystone tier"),
+ ("Pedra-Guia (Nível", "Waystone (Tier"), ("Atributos:", "Attributes:"),
+ ("combinação", "combination"), ("vai na", "goes on"), ("ª pedra", " waystone"),
+ ("sobra: sem slot nas pedras copiadas — guardar/vender",
+  "leftover: no slot on copied waystones — keep/sell"),
+ ("copie pedras para eu indicar onde ela combina",
+  "copy waystones so I can suggest where it fits"),
+ ("raridade de itens", "item rarity"), ("tamanho de grupo", "pack size"),
+ ("raridade dos monstros", "monster rarity"),
+ ("efetividade dos monstros", "monster effectiveness"),
+ ("chance de pedra-guia", "waystone drop chance"), ("mire", "aim for"),
+ ("só", "only"), ("abre", "opens"),
+]
+def tr(text, language="pt"):
+    """Traduz textos da interface; PT mantem acentuacao via pt()."""
+    out = pt(str(text))
+    if language != "en":
+        return out
+    if out in _EN_EXACT:
+        return _EN_EXACT[out]
+    for objective, english in zip(OBJECTIVES, OBJECTIVES_EN):
+        out = out.replace(objective, english)
+    for a, b in sorted(_EN_PARTS, key=lambda x: -len(x[0])):
+        out = out.replace(a, b)
+    return out
+
 LAYOUT = "C"  # grade de pedras + tablets embaixo, aprovado por Rafael
 
 
@@ -528,7 +629,7 @@ SINGLE_THRESHOLD = 50
 VIEW_MODES = ["uma", "dez"]
 
 
-def single_verdict(item, objective):
+def single_verdict(item, objective, language="pt"):
     """Modo uma por uma: boa/ruim pelo corte de 50.
 
     Devolve veredito, qualidade para o objetivo e a legenda (por que e
@@ -577,14 +678,14 @@ def single_verdict(item, objective):
 POPUP_MS = 4500
 
 
-def popup_notification(item, objective):
+def popup_notification(item, objective, language="pt"):
     """Pop-up ao Ctrl+C (painel fechado, so o icone): nota, cor por
     faixa e condicao boa/ruim, sem precisar abrir a telinha."""
-    v = single_verdict(item, objective)
+    v = single_verdict(item, objective, language)
     color_name, color = score_color(v["score"], item.get("verdict", ""))
     return {"score": v["score"], "good": v["good"],
             "headline": v["headline"], "quality": v["quality"],
-            "condition": f"{v['headline']} · {v['quality']} para o objetivo",
+            "condition": f"{v['headline']} · {v['quality']} " + ("for the objective" if language == "en" else "para o objetivo"),
             "direction": v["direction"], "title": item.get("title", ""),
             "kind_label": v["kind_label"], "objective": objective,
             "color_name": color_name, "color": color,
@@ -843,6 +944,88 @@ def best_combination(ranked_stones, ranked_tablets, objective):
     result["alternatives"] = options[1:3]
     result["objective"] = objective
     return result
+
+
+def stone_shortcomings(stone, objective):
+    """O que falta numa pedra fraca para o objetivo (texto sem acentos)."""
+    props = stone.get("props") or {}
+    missing = []
+    if stone.get("tier", 0) and stone["tier"] < 15:
+        missing.append(f"tier {stone['tier']} (mire pedra 15)")
+    if stone.get("mods", 0) < 6:
+        missing.append(f"so {stone.get('mods', 0)} mods / "
+                       f"{stone.get('slots', 1)} tablet(s) (6 mods abre 3)")
+    checks = [
+        ("item_rarity", 25, "raridade de itens"),
+        ("pack", 12, "tamanho de grupo"),
+        ("monster_rarity", 25, "raridade dos monstros"),
+        ("effectiveness", 25, "efetividade dos monstros"),
+        ("waystone_drop", 90, "chance de pedra-guia"),
+    ]
+    # Prioriza o que mais importa para o objetivo escolhido.
+    priority = {
+        OBJECTIVES[0]: ["item_rarity", "monster_rarity", "pack"],
+        OBJECTIVES[1]: ["waystone_drop", "effectiveness"],
+        OBJECTIVES[2]: ["pack", "effectiveness"],
+        OBJECTIVES[3]: ["waystone_drop"],
+        OBJECTIVES[4]: ["item_rarity", "monster_rarity"],
+        OBJECTIVES[5]: ["pack", "item_rarity", "monster_rarity"],
+        OBJECTIVES[6]: ["pack", "monster_rarity"],
+        OBJECTIVES[7]: ["pack", "item_rarity"],
+        OBJECTIVES[8]: ["pack", "monster_rarity"],
+        OBJECTIVES[9]: ["pack", "item_rarity"],
+    }.get(objective, [])
+    checks.sort(key=lambda c: (priority.index(c[0])
+                               if c[0] in priority else len(priority)))
+    for key, target, label in checks:
+        value = props.get(key, 0) or 0
+        if value < target:
+            missing.append(f"{label} +{value:.0f}% (mire {target}%+)")
+    for warning in stone.get("warnings", []):
+        if warning not in missing:
+            missing.append(warning)
+    return missing[:6]
+
+
+def combination_lines(combo, objective, language="pt"):
+    """Linhas da aba Combinacao; pedra <50 nao vira 'melhor combinacao'."""
+    stone = combo["stone"]
+    weak = stone.get("score", 0) < 50
+    if weak:
+        lines = [f"⚠ PEDRA FRACA — NÃO É UMA BOA COMBINAÇÃO "
+                 f"({combo['score']}/100)",
+                 f"Para: {objective}", "",
+                 f"◆ Pedra desejada: {stone['title']} — nota "
+                 f"{stone['score']}/100 (abaixo de 50; abre "
+                 f"{stone.get('slots', 1)} tablet(s))",
+                 "✕ Troque ou rerrole a pedra antes de gastar tablet boa "
+                 "nela: tablet forte não salva pedra fraca.",
+                 "O que falta nela:"]
+        lines += [f"   • {item}" for item in
+                  stone_shortcomings(stone, objective)]
+        lines.append("Copie outra pedra com Ctrl+C (nota 50+) e gere de novo.")
+    else:
+        lines = [f"★ MELHOR COMBINAÇÃO — {combo['score']}/100 · "
+                 f"{combo['verdict']}",
+                 f"Para: {objective}", "",
+                 f"◆ Pedra desejada: {stone['title']} — nota "
+                 f"{stone['score']}/100 (abre {stone.get('slots', 1)} "
+                 "tablet(s))"]
+    if combo["tablets"]:
+        lines.append("▦ Melhores tablets para essa pedra:" if not weak else
+                     "▦ Tablets copiadas (guarde para uma pedra melhor):")
+        for tablet in combo["tablets"]:
+            lines.append(f"   • {tablet['title']} — nota "
+                         f"{tablet['score']}/100")
+    else:
+        lines.append("▦ Tablets: nenhuma copiada ainda — copie com "
+                     "Ctrl+C para completar a combinação.")
+    notes = list(combo.get("notes", []))
+    if notes:
+        lines += ["", "Obs.: " + "; ".join(notes) + "."]
+    lines += ["", "Meta da comunidade para esse objetivo:"]
+    lines += ["   • " + tip for tip in meta_tablet_suggestions(objective)]
+    return [tr(line, language) for line in lines]
 
 
 META_TABLETS = {
@@ -1729,7 +1912,10 @@ def main():
              "ranked": [], "ranked_tablets": [], "tab": "◆ Pedras",
              "selected_tablet": None, "update": None, "update_busy": False,
              "mode": settings.get("view_mode") if settings.get("view_mode") in VIEW_MODES else "uma",
+             "language": os.environ.get("MESTRE_DEMO_LANG") if os.environ.get("MESTRE_DEMO_LANG") in LANGUAGES else (settings.get("language") if settings.get("language") in LANGUAGES else "pt"),
              "last_single": None}
+    def T(text):
+        return tr(text, state["language"])
     try:
         stone_img = tk.PhotoImage(data=STONE_PNG_B64)
         stone_small = stone_img.subsample(2, 2)  # 64 -> 32px
@@ -1807,7 +1993,7 @@ def main():
         """
         item = analyze_item(raw, state["objective"], state["profile"],
                             state["archetype"])
-        note = popup_notification(item, state["objective"])
+        note = popup_notification(item, state["objective"], state["language"])
         color = note["color"]
         popup.configure(highlightbackground=color)
         popup_score.configure(text=str(note["score"]), bg=color, fg=SCORE_FG)
@@ -1918,8 +2104,9 @@ def main():
     msg.pack(fill="x")
 
     # Todos os tipos de farm visiveis como chips, em duas fileiras.
-    tk.Label(content, text="TIPO DE FARM / OBJETIVO", bg=BG, fg=GOLD,
-             anchor="w", font=(FONT, 9, "bold")).pack(fill="x", pady=(6, 2))
+    objective_head = tk.Label(content, text="TIPO DE FARM / OBJETIVO", bg=BG, fg=GOLD,
+             anchor="w", font=(FONT, 9, "bold"))
+    objective_head.pack(fill="x", pady=(6, 2))
     objective_var = tk.StringVar(value=state["objective"])
     chip_btns = {}
     chip_colors = {}
@@ -1947,8 +2134,8 @@ def main():
     # Modo de visualizacao: uma por uma ou 10 pedras.
     mode_row = tk.Frame(content, bg=BG)
     mode_row.pack(fill="x", pady=(2, 0))
-    tk.Label(mode_row, text="MODO", bg=BG, fg=GOLD, font=(FONT, 9, "bold"),
-             padx=2).pack(side="left")
+    mode_head = tk.Label(mode_row, text="MODO", bg=BG, fg=GOLD, font=(FONT, 9, "bold"), padx=2)
+    mode_head.pack(side="left")
     mode_btns = {}
     for _mode, _label in (("uma", "🎯 Uma por uma"), ("dez", "● 10 pedras")):
         _b = tk.Button(mode_row, text=_label, relief="flat", cursor="hand2",
@@ -2024,12 +2211,13 @@ def main():
     # Aba Combinação: gera a melhor pedra + tablets entre as copiadas.
     combo_frame = tk.Frame(content, bg=PANEL, highlightbackground=BORDER,
                            highlightthickness=1, padx=12, pady=12)
-    tk.Label(combo_frame,
+    combo_intro = tk.Label(combo_frame,
              text="1) Copie a pedra desejada com Ctrl+C.\n"
                   "2) Escolha o objetivo nos chips acima.\n"
                   "3) Copie as tablets e gere as melhores para essa pedra.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left",
-             wraplength=410, font=(FONT, 9)).pack(fill="x", pady=(0, 6))
+             wraplength=410, font=(FONT, 9))
+    combo_intro.pack(fill="x", pady=(0, 6))
     combo_btn = tk.Button(combo_frame, text="🧩 Gerar melhor combinação",
                           bg=GOLD, fg="#14100a", relief="flat", cursor="hand2",
                           activebackground=BTN_ACTIVE, activeforeground="#ffffff",
@@ -2116,7 +2304,7 @@ def main():
         clear_btn.create_arc(0, 0, 2*r, h, start=90, extent=180, fill=fill, outline=fill)
         clear_btn.create_arc(w-2*r, 0, w, h, start=270, extent=180, fill=fill, outline=fill)
         clear_btn.create_rectangle(r, 0, w-r, h, fill=fill, outline=fill)
-        clear_btn.create_text(w//2, h//2+1, text="↻  Limpar", fill="#14100a",
+        clear_btn.create_text(w//2, h//2+1, text=T("↻  Limpar"), fill="#14100a",
                               font=(FONT, 11, "bold"))
     _draw_clear()
     clear_btn.bind("<Enter>", lambda e: _draw_clear(True))
@@ -2195,8 +2383,7 @@ def main():
 
     def draw_rows():
         stones_head.configure(
-            text="10 PEDRAS \u2014 melhor \u2192 pior "
-                 f"(esq. p/ dir., cima p/ baixo) \u00b7 {capture.count}/{SLOTS}")
+            text=T("10 PEDRAS — melhor → pior (esq. p/ dir., cima p/ baixo)") + f" · {capture.count}/{SLOTS}")
         for idx, row in enumerate(rows):
             ball = row["ball"]
             ball.delete("all")
@@ -2227,7 +2414,7 @@ def main():
                 ball.create_text(28, 28, text=str(idx + 1), fill=MUTED,
                                  font=(FONT, 13, "bold"))
                 row["badge"].configure(text="", bg=BG, fg=MUTED)
-                row["name"].configure(text="aguardando", fg=MUTED,
+                row["name"].configure(text=T("aguardando"), fg=MUTED,
                                       font=(FONT, 9))
 
     for row in rows:
@@ -2250,11 +2437,11 @@ def main():
 
     def tablet_assignment_text(item):
         if item.get("assigned_stone_position"):
-            return (f"→ vai na {item['assigned_stone_position']}ª pedra "
+            return T(f"→ vai na {item['assigned_stone_position']}ª pedra "
                     f"({item['assigned_stone_name']})")
         if state["ranked"]:
-            return "sobra: sem slot nas pedras copiadas — guardar/vender"
-        return "copie pedras para eu indicar onde ela combina"
+            return T("sobra: sem slot nas pedras copiadas — guardar/vender")
+        return T("copie pedras para eu indicar onde ela combina")
 
     def show_tablet_attrs(capture_index):
         item = ranked_tablet(capture_index)
@@ -2318,8 +2505,7 @@ def main():
 
     def draw_tablet_rows():
         tablets_head.configure(
-            text="TABLETS — melhores primeiro, com a pedra indicada "
-                 f"· {capture_tablets.count}/{SLOTS}")
+            text=T("TABLETS — melhores primeiro, com a pedra indicada") + f" · {capture_tablets.count}/{SLOTS}")
         for idx, row in enumerate(tablet_rows):
             ball = row["ball"]
             ball.delete("all")
@@ -2358,7 +2544,7 @@ def main():
                 ball.create_text(12, 12, text=str(idx + 1), fill=MUTED,
                                  font=(FONT, 10, "bold"))
                 row["pos"].configure(text=f"{idx + 1}ª", fg=MUTED)
-                row["name"].configure(text="— aguardando Ctrl+C —", fg=MUTED,
+                row["name"].configure(text=T("— aguardando Ctrl+C —"), fg=MUTED,
                                       font=(FONT, 10))
                 row["sub"].configure(text="", fg=MUTED)
                 row["score"].configure(text="", fg=MUTED)
@@ -2381,10 +2567,10 @@ def main():
             counter.configure(text=f"{capture_tablets.count}/{SLOTS} tablets",
                               fg=GREEN if capture_tablets.complete else GOLD)
         else:
-            counter.configure(text=f"{capture.count}/{SLOTS} pedras",
+            counter.configure(text=f"{capture.count}/{SLOTS} " + T("pedras"),
                               fg=GREEN if capture.complete else GOLD)
         if status_text:
-            status.configure(text=status_text)
+            status.configure(text=T(status_text))
         draw_icon()
         draw_rows()
         draw_tablet_rows()
@@ -2435,8 +2621,9 @@ def main():
     def _option_row(label, var, values, key):
         row = tk.Frame(options_frame, bg=BG)
         row.pack(fill="x", pady=4)
-        tk.Label(row, text=label, bg=BG, fg=GOLD, width=22, anchor="w",
-                 font=(FONT, 11, "bold")).pack(side="left")
+        lbl = tk.Label(row, text=label, bg=BG, fg=GOLD, width=22, anchor="w",
+                 font=(FONT, 11, "bold"))
+        lbl.pack(side="left")
         menu = tk.OptionMenu(row, var, *values)
         menu.configure(bg=BTN, fg=ACCENT_LIGHT, activebackground=BTN_ACTIVE,
                        activeforeground="#ffffff", relief="flat", cursor="hand2",
@@ -2450,46 +2637,65 @@ def main():
             save_settings(settings)
             refresh("Ajuste salvo. Pedras e tablets reordenadas para o objetivo.")
         var.trace_add("write", _changed)
+        menu._label_widget = lbl
+        menu._label_text = label
         return menu
 
     profile_var = tk.StringVar(value=state["profile"])
-    _option_row("Perfil de risco:", profile_var, PROFILES, "profile")
+    profile_menu = _option_row("Perfil de risco:", profile_var, PROFILES, "profile")
     archetype_var = tk.StringVar(value=state["archetype"])
-    _option_row("Tipo de personagem:", archetype_var, ARCHETYPES, "archetype")
+    archetype_menu = _option_row("Tipo de personagem:", archetype_var, ARCHETYPES, "archetype")
+    # Idioma PT/EN (salvo entre aberturas).
+    lang_row = tk.Frame(options_frame, bg=BG)
+    lang_row.pack(fill="x", pady=4)
+    lang_head = tk.Label(lang_row, text="Idioma / Language:", bg=BG, fg=GOLD,
+                         width=22, anchor="w", font=(FONT, 11, "bold"))
+    lang_head.pack(side="left")
+    lang_btns = {}
+    for _lang, _label in (("pt", "Português"), ("en", "English")):
+        _b = tk.Button(lang_row, text=_label, relief="flat", cursor="hand2",
+                       activebackground=BTN_ACTIVE, activeforeground="#ffffff",
+                       font=(FONT, 11, "bold"), padx=10, pady=4,
+                       command=lambda l=_lang: set_language(l))
+        _b.pack(side="left", expand=True, fill="x", padx=3)
+        lang_btns[_lang] = _b
     pause_var = tk.BooleanVar(value=False)
     def _toggle_pause():
         capture.paused = capture_tablets.paused = bool(pause_var.get())
         refresh("Captura automática pausada. Ctrl+C não registra nada."
                 if pause_var.get() else
                 "Captura automática ligada: Ctrl+C registra pedra/tablet.")
-    tk.Checkbutton(options_frame, text="Pausar captura automática (Ctrl+C)",
+    pause_check = tk.Checkbutton(options_frame, text="Pausar captura automática (Ctrl+C)",
                    variable=pause_var, command=_toggle_pause, bg=BG, fg=CREAM,
                    selectcolor=PANEL, activebackground=BG,
                    activeforeground=ACCENT_LIGHT, font=(FONT, 11),
-                   anchor="w").pack(fill="x", pady=6)
-    tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
+                   anchor="w")
+    pause_check.pack(fill="x", pady=6)
+    options_desc = tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
              wraplength=430, font=(FONT, 10),
              text="Layout C verde: 10 pedras (melhor primeiro), "
                   "tablets embaixo com a pedra indicada. Passe o mouse para "
                   "ver os parâmetros; clique para motivos e cuidados. "
                   "Trocar o objetivo reordena tudo na hora, sem recopiar. "
                   "Para fechar o aplicativo: botão ✕ no canto da telinha "
-                  "ou clique direito no ícone → Sair."
-             ).pack(fill="x", pady=4)
-    tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
+                  "ou clique direito no ícone → Sair.")
+    options_desc.pack(fill="x", pady=4)
+    options_version = tk.Label(options_frame, bg=BG, fg=MUTED, anchor="w", justify="left",
              wraplength=430, font=(FONT, 10),
              text=f"Versão atual: v{APP_VERSION} · Atualizações: "
                   f"github.com/{GITHUB_REPO} (botão ↻/⬆ no canto da telinha; "
-                  "quando sair versão nova, ele avisa e um clique baixa e aplica)."
-             ).pack(fill="x", pady=(8, 2))
-    tk.Button(options_frame, text="↻  Verificar atualizações", command=lambda: check_updates(manual=True),
+                  "quando sair versão nova, ele avisa e um clique baixa e aplica).")
+    options_version.pack(fill="x", pady=(8, 2))
+    check_updates_btn = tk.Button(options_frame, text="↻  Verificar atualizações", command=lambda: check_updates(manual=True),
               bg=BTN, fg=GOLD, relief="flat", cursor="hand2",
               activebackground=BTN_ACTIVE, activeforeground="#ffffff",
-              font=(FONT, 11, "bold"), padx=12, pady=6).pack(fill="x", pady=(2, 4))
-    tk.Button(options_frame, text="✕  Sair do aplicativo", command=quit_app,
+              font=(FONT, 11, "bold"), padx=12, pady=6)
+    check_updates_btn.pack(fill="x", pady=(2, 4))
+    exit_btn = tk.Button(options_frame, text="✕  Sair do aplicativo", command=quit_app,
               bg="#8c2f26", fg="#ffffff", relief="flat", cursor="hand2",
               activebackground="#b03a2e", activeforeground="#ffffff",
-              font=(FONT, 12, "bold"), padx=12, pady=7).pack(fill="x", pady=(8, 4))
+              font=(FONT, 12, "bold"), padx=12, pady=7)
+    exit_btn.pack(fill="x", pady=(8, 4))
 
 
     # ---------- atualizações (GitHub Releases) ----------
@@ -2681,28 +2887,12 @@ def main():
             combo_frame.configure(highlightbackground=BORDER)
             return None
         stone = combo["stone"]
-        lines = [f"★ MELHOR COMBINAÇÃO — {combo['score']}/100 · "
-                 f"{pt(combo['verdict'])}",
-                 f"Para: {state['objective']}", "",
-                 f"◆ Pedra desejada: {stone['title']} — nota {stone['score']}/100 "
-                 f"(abre {stone.get('slots', 1)} tablet(s))"]
-        if combo["tablets"]:
-            lines.append("▦ Melhores tablets para essa pedra:")
-            for tablet in combo["tablets"]:
-                lines.append(f"   • {tablet['title']} — nota "
-                             f"{tablet['score']}/100")
-        else:
-            lines.append("▦ Tablets: nenhuma copiada ainda — copie com "
-                         "Ctrl+C para completar a combinação.")
-        notes = [pt(n) for n in combo.get("notes", [])]
-        if notes:
-            lines += ["", "Obs.: " + "; ".join(notes) + "."]
-        lines += ["", "Meta da comunidade para esse objetivo:"]
-        lines += ["   • " + tip for tip in
-                  meta_tablet_suggestions(state["objective"])]
+        lines = combination_lines(combo, state["objective"],
+                                  state["language"])
         combo_result.configure(text="\n".join(lines), fg=CREAM)
-        combo_frame.configure(highlightbackground=combo["color"],
-                              highlightthickness=2)
+        combo_frame.configure(
+            highlightbackground=RED if stone.get("score", 0) < 50
+            else combo["color"], highlightthickness=2)
         return combo
 
     combo_btn.configure(command=generate_combination)
@@ -2721,12 +2911,12 @@ def main():
             return
         item = analyze_item(last["raw"], state["objective"], state["profile"],
                             state["archetype"])
-        v = single_verdict(item, state["objective"])
+        v = single_verdict(item, state["objective"], state["language"])
         color = score_color(v["score"], item.get("verdict", ""))[1]
         single_score.configure(text=f"{v['score']}", bg=color, fg=SCORE_FG)
         single_name.configure(text=item["title"])
         single_headline.configure(
-            text=f"{v['headline']} · {v['quality']} para o objetivo", fg=color)
+            text=f"{v['headline']} · {v['quality']} " + T("para o objetivo"), fg=color)
         single_direction.configure(text=v["direction"], fg=color)
         single_legend.configure(text=v["legend"])
         # Barra 0-100 com a marca dos 50 bem visivel.
@@ -2778,7 +2968,7 @@ def main():
         if name == "🎯 Uma por uma":
             single_frame.pack(fill="x", pady=(6, 0), before=clear_row)
             draw_single()
-            msg.configure(text="Uma por uma: copie e veja a nota")
+            msg.configure(text=T("Uma por uma: copie e veja a nota"))
             refresh("Acima de 50: taxas/chances melhores. Abaixo de 50: "
                     "taxas/chances piores.")
         elif name == "▦ Tablets":
@@ -2787,23 +2977,23 @@ def main():
             tablets_frame.pack(fill="x", before=clear_row)
             for row in tablet_rows:
                 row["frame"].pack(fill="x", pady=1)
-            msg.configure(text="Copie as tablets que você tem na sua bag")
+            msg.configure(text=T("Copie as tablets que você tem na sua bag"))
             refresh("Cada Ctrl+C numa tablet entra ordenada e eu indico "
                     "em qual pedra ela combina melhor.")
         elif name == "🧩 Combinação":
             combo_frame.pack(fill="x", pady=(6, 0), before=clear_row)
             generate_combination()
-            msg.configure(text="Melhores tablets para a pedra desejada")
+            msg.configure(text=T("Melhores tablets para a pedra desejada"))
             refresh("Copie a pedra desejada, escolha o objetivo e eu "
                     "mostro as melhores tablets para ela.")
         elif name == "⚙ Opções":
             options_frame.pack(fill="x", before=clear_row)
-            msg.configure(text="Opções do Mestre Farm")
+            msg.configure(text=T("Opções do Mestre Farm"))
             refresh("Perfil e tipo de personagem ajustam o peso do perigo "
                     "no ranking.")
         elif name == "🔍 Detalhe":
             attr_box.pack(fill="both", expand=True, pady=(4, 0), before=clear_row)
-            msg.configure(text="Detalhe da pedra/tablet selecionada")
+            msg.configure(text=T("Detalhe da pedra/tablet selecionada"))
             refresh("Clique numa pedra ou tablet para ver nota, motivos, "
                     "cuidados e atributos aqui, sem apertar.")
         else:
@@ -2817,7 +3007,7 @@ def main():
                     row["frame"].pack(fill="x", pady=1)
                 else:
                     row["frame"].pack_forget()
-            msg.configure(text="Copie as pedras que você tem na sua bag")
+            msg.configure(text=T("Copie as pedras que você tem na sua bag"))
             refresh("Ctrl+C numa pedra: entra ordenada, melhor primeiro.")
 
     for name, b in tab_btns.items():
@@ -2993,8 +3183,75 @@ def main():
                 register_tablet(raw)
         root.after(300, poll_clipboard)
 
+    def apply_language():
+        lang = state["language"]
+        for name, b in tab_btns.items():
+            label = {"🎯 Uma por uma": "🎯 Uma"}.get(name, name)
+            b.configure(text=T(label))
+        chips = OBJECTIVE_CHIPS_EN if lang == "en" else OBJECTIVE_CHIPS
+        for label, objective in chips:
+            chip_btns[objective].configure(text=label)
+        objective_head.configure(text=T("TIPO DE FARM / OBJETIVO"))
+        mode_head.configure(text=T("MODO"))
+        mode_btns["uma"].configure(text=T("🎯 Uma por uma"))
+        mode_btns["dez"].configure(text=T("● 10 pedras"))
+        update_btn.configure(text=T("⬆ Atualizar"))
+        combo_intro.configure(text=(
+            "1) Copy the desired waystone with Ctrl+C.\n"
+            "2) Choose the objective in the chips above.\n"
+            "3) Copy the tablets and generate the best ones for it."
+            if lang == "en" else
+            "1) Copie a pedra desejada com Ctrl+C.\n"
+            "2) Escolha o objetivo nos chips acima.\n"
+            "3) Copie as tablets e gere as melhores para essa pedra."))
+        combo_btn.configure(text=T("🧩 Gerar melhor combinação"))
+        single_name.configure(text=T("Copie uma pedra ou tablet com Ctrl+C"))
+        single_next.configure(text=T("Copie a próxima pedra ou tablet com Ctrl+C."))
+        for menu in (profile_menu, archetype_menu):
+            menu._label_widget.configure(text=T(menu._label_text))
+        pause_check.configure(text=T("Pausar captura automática (Ctrl+C)"))
+        options_desc.configure(text=(
+            "10 waystones (best first), tablets below with the suggested "
+            "waystone. Hover to see attributes; click for reasons and "
+            "warnings. Changing the objective reorders everything at "
+            "once. To exit: ✕ button or right-click the icon → Exit."
+            if lang == "en" else
+            "Layout C verde: 10 pedras (melhor primeiro), tablets embaixo "
+            "com a pedra indicada. Passe o mouse para ver os parâmetros; "
+            "clique para motivos e cuidados. Trocar o objetivo reordena "
+            "tudo na hora, sem recopiar. Para fechar o aplicativo: botão "
+            "✕ no canto da telinha ou clique direito no ícone → Sair."))
+        options_version.configure(text=(
+            f"Current version: v{APP_VERSION} · Updates: "
+            f"github.com/{GITHUB_REPO} (update button appears when a new "
+            "version is available; one click downloads and applies it)."
+            if lang == "en" else
+            f"Versão atual: v{APP_VERSION} · Atualizações: "
+            f"github.com/{GITHUB_REPO} (botão ↻/⬆ no canto da telinha; "
+            "quando sair versão nova, ele avisa e um clique baixa e aplica)."))
+        check_updates_btn.configure(text=T("↻  Verificar atualizações"))
+        exit_btn.configure(text=T("✕  Sair do aplicativo"))
+        for code, b in lang_btns.items():
+            active = code == lang
+            b.configure(bg=GOLD if active else BTN,
+                        fg="#14100a" if active else GOLD)
+        _draw_clear()
+        draw_single()
+        refresh()
+        show_tab(state["tab"])
+
+    def set_language(language):
+        if language not in LANGUAGES:
+            return
+        state["language"] = language
+        settings["language"] = language
+        save_settings(settings)
+        apply_language()
+        refresh("Language: English." if language == "en"
+                else "Idioma: Português.")
+
     clear_all()
-    refresh()
+    apply_language()
 
     if os.environ.get("MESTRE_DEMO"):
         demo_specs = [

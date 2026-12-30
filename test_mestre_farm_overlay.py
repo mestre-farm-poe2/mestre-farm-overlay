@@ -383,7 +383,7 @@ print("ATUALIZACAO GITHUB RELEASES OK", APP_VERSION)
 # --- v1.14: icone final XV em destaque ---
 from mestre_farm_overlay import ICON_PNG_B64
 import base64 as _b64
-assert APP_VERSION == "1.21.0"
+assert APP_VERSION == "1.22.0"
 assert _b64.b64decode(ICON_PNG_B64)[:8] == b"\x89PNG\r\n\x1a\n"
 print("ICONE FINAL XV OK")
 
@@ -621,3 +621,30 @@ assert "experiencia" in meta_tablet_suggestions(OBJECTIVES[2])[0]
 _src = open("mestre_farm_overlay.py", encoding="utf-8").read()
 assert "Meta da comunidade para esse objetivo" in _src
 print("TABLETS META COMUNIDADE OK")
+
+
+# --- v1.22: pedra fraca na combinacao + idioma PT/EN ---
+from mestre_farm_overlay import combination_lines, stone_shortcomings, tr, objective_text, LANGUAGES
+_weak_stone = dict(_stones[0], score=31, tier=15, mods=6, slots=3,
+                   props=dict(item_rarity=5, pack=4, monster_rarity=6,
+                              effectiveness=5, waystone_drop=30),
+                   warnings=["tamanho de grupo baixo"])
+_weak_combo = dict(_combo, score=61, stone=_weak_stone)
+_lines = combination_lines(_weak_combo, OBJECTIVES[5])
+assert "PEDRA FRACA" in _lines[0] and "NÃO É UMA BOA COMBINAÇÃO" in _lines[0], _lines
+assert not any("MELHOR COMBINAÇÃO" in l for l in _lines)
+assert any("Troque ou rerrole" in l for l in _lines)
+assert any("O que falta nela" in l for l in _lines)
+assert any("raridade de itens" in l for l in _lines)
+assert stone_shortcomings(_weak_stone, OBJECTIVES[5])
+_lines_en = combination_lines(_weak_combo, OBJECTIVES[5], "en")
+assert "WEAK WAYSTONE" in _lines_en[0], _lines_en
+assert any("Replace or reroll" in l for l in _lines_en)
+assert LANGUAGES == ("pt", "en")
+assert tr("◆ Pedras", "en") == "◆ Stones"
+assert tr("⚙ Opções", "en") == "⚙ Options"
+assert objective_text(OBJECTIVES[0], "en").startswith("Currency")
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert "Idioma / Language:" in _src and '"Português"' in _src and '"English"' in _src
+assert 'settings["language"]' in _src
+print("PEDRA FRACA + IDIOMA PT/EN OK", _lines[0], "|", _lines_en[0])
