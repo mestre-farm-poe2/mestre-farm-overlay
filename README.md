@@ -45,8 +45,8 @@ primeiro conforme o seu objetivo de farm.
    e custo em Divine e clique **Registrar mapa**. Em **📊 Médias** ela
    mostra lucro por hora/mapa, médias por período (tudo, última hora, hoje,
    últimos 10 mapas) e a **conversão das moedas**: total equivalente em
-   **Divine, Chaos e Exalted**, com valor de cada moeda em Divine e cotação
-   1 Divine = X Chaos / Y Exalted editáveis.
+   **Divine, Chaos e Exalted**, com o total convertido embaixo nas três unidades
+   (Divine, Chaos e Exalted) e cotação 1 Divine = X Chaos / Y Exalted.
 7. Na aba **🏆 Melhores** (embaixo) fica a telinha com as **melhores
    combinações de farm por objetivo** (pedra ideal + 3 tablets meta:
    Moedas, Ritual/únicos, Fenda, Abismo, Delírio, XP etc.), com o

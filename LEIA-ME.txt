@@ -31,8 +31,8 @@ COMO USAR
   marcar: ele identifica a moeda e vai somando. Cronometro do mapa ou
   minutos, loot vendido e custo,
   Registrar mapa. Em Medias: lucro por hora/mapa, medias por periodo e
-  conversao das moedas para total equivalente em Divine, Chaos e Exalted
-  (valor de cada moeda em Divine e cotacao editaveis).
+  total convertido embaixo nas tres unidades (Divine, Chaos e
+  Exalted), sem valor por linha.
 - Aba Melhores (embaixo): telinha com as melhores combinacoes de farm por
   objetivo (pedra ideal + 3 tablets meta), objetivo dos chips primeiro.
 - Aba Combinacao (embaixo): botao "Gerar melhor combinacao" monta a melhor

@@ -845,3 +845,10 @@ assert "for key, label in CURRENCY_TYPES:\n        add_currency_row" not in _src
 assert "Nenhuma moeda ainda. Copie moedas com Ctrl+C" in _src
 assert "só aparecem as moedas" in _src and "clear_currency_rows" in _src
 print("SEM LISTA FIXA MOEDAS OK")
+
+# Total embaixo na unidade escolhida, sem valor Div por linha
+_src = open("mestre_farm_overlay.py", encoding="utf-8").read()
+assert 'text="valor Div"' not in _src
+assert "draw_currency_total" in _src and "set_total_unit" not in _src
+assert 'text="Total: 0 Divine · 0 Chaos · 0 Exalted"' in _src
+print("TOTAL UNIDADE ESCOLHIDA OK")

@@ -2759,8 +2759,7 @@ def main():
     tk.Label(moedas_frame,
              text="Ctrl+C numa moeda soma a pilha aqui: só aparecem as moedas "
                   "copiadas, com nome e quantidade. A mesma pilha soma "
-                  "uma unica vez: Ctrl+C repetido nela nao soma de novo. "
-                  "Valor = quanto 1 moeda vale em Divine.",
+                  "uma unica vez: Ctrl+C repetido nela nao soma de novo.",
              bg=PANEL, fg=MUTED, anchor="w", justify="left", wraplength=410,
              font=(FONT, 8)).pack(fill="x", pady=(2, 4))
     search_row = tk.Frame(moedas_frame, bg=PANEL)
@@ -2781,8 +2780,12 @@ def main():
              anchor="w", font=(FONT, 8, "bold")).pack(side="left", expand=True, fill="x")
     tk.Label(moedas_head, text="qtd.", bg=PANEL, fg=GOLD, width=7,
              font=(FONT, 8, "bold")).pack(side="left")
-    tk.Label(moedas_head, text="valor Div", bg=PANEL, fg=GOLD, width=9,
-             font=(FONT, 8, "bold")).pack(side="left")
+    total_row = tk.Frame(moedas_frame, bg=PANEL)
+    total_row.pack(side="bottom", fill="x", pady=(6, 2))
+    total_lbl = tk.Label(total_row, text="Total: 0 Divine · 0 Chaos · 0 Exalted", bg=PANEL,
+                         fg=GOLD, anchor="w", justify="left", wraplength=420,
+                         font=(FONT, 12, "bold"))
+    total_lbl.pack(fill="x")
     moedas_canvas = tk.Canvas(moedas_frame, bg=PANEL, highlightthickness=0,
                               height=175)
     moedas_scroll = tk.Scrollbar(moedas_frame, orient="vertical",
@@ -2837,9 +2840,7 @@ def main():
         tk.Entry(row, textvariable=qty_var, width=7, bg=BTN, fg=CREAM,
                  insertbackground=CREAM, relief="flat", justify="center",
                  font=(FONT, 9, "bold")).pack(side="left", padx=2)
-        tk.Entry(row, textvariable=value_var, width=9, bg=BTN, fg=CREAM,
-                 insertbackground=CREAM, relief="flat", justify="center",
-                 font=(FONT, 9)).pack(side="left", padx=2)
+        qty_var.trace_add("write", lambda *_a: draw_currency_total())
         farm_currency_vars[key] = (qty_var, value_var)
         farm_currency_rows[key] = row
         if key not in CURRENCY_LABELS:
@@ -2854,6 +2855,7 @@ def main():
         farm_currency_vars.clear()
         moedas_empty.pack(fill="x", pady=6)
         _moedas_resize()
+        draw_currency_total()
 
     def filter_currency_rows(*_args):
         """Pesquisa de moeda especifica: filtra a lista pelo nome."""
@@ -2890,6 +2892,32 @@ def main():
              font=(FONT, 9, "bold")).pack(side="left", padx=2)
     tk.Label(rates_row, text="Exalted", bg=PANEL, fg=MUTED,
              font=(FONT, 9)).pack(side="left")
+    def draw_currency_total(*_args):
+        """Total convertido embaixo nas tres unidades: Divine/Chaos/Exalted."""
+        total_div = 0.0
+        sem_valor = 0
+        for qty_var, value_var in farm_currency_vars.values():
+            qty = parse_farm_number(qty_var.get())
+            if not qty:
+                continue
+            value = parse_farm_number(value_var.get())
+            if value:
+                total_div += qty * value
+            else:
+                sem_valor += 1
+        chaos_rate = parse_farm_number(divine_chaos_var.get())
+        exalted_rate = parse_farm_number(divine_exalted_var.get())
+        chaos = f"{total_div * chaos_rate:g} Chaos" if chaos_rate else "? Chaos"
+        exalted = (f"{total_div * exalted_rate:g} Exalted"
+                   if exalted_rate else "? Exalted")
+        extra = " · moeda sem valor fora" if sem_valor else ""
+        total_lbl.configure(
+            text=f"Total: {total_div:g} Divine · {chaos} · {exalted}{extra}")
+
+    divine_chaos_var.trace_add("write", draw_currency_total)
+    divine_exalted_var.trace_add("write", draw_currency_total)
+    draw_currency_total()
+
     loot_row = tk.Frame(farm_frame, bg=PANEL)
     loot_row.pack(fill="x", pady=2)
     tk.Label(loot_row, text="Loot vendido (Div):", bg=PANEL, fg=MUTED,
